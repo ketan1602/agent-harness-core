@@ -1,0 +1,46 @@
+"""
+agent-harness-core — Foundation harness layer for the Beyond the Model series.
+
+Public API:
+    AgentHarness            — wraps any LangGraph graph with operational capabilities
+    HarnessResult           — result dataclass returned by AgentHarness.run()
+    HarnessConfig           — configuration dataclass
+    LifecycleManager        — manages agent state transitions
+    AgentLifecycleState     — enum of valid lifecycle states
+    RetryPolicy             — configurable retry and backoff
+    with_retry              — async retry decorator
+    ContractValidator       — validates input/output against Pydantic schemas
+    ContractViolationError  — raised on schema validation failure
+    AuditEmitter            — structured audit log emitter
+    CostTracker             — per-run token cost tracker
+    get_logger              — returns a bound structlog logger
+    load_config             — loads harness config from YAML
+"""
+
+from harness_core.audit import AuditEmitter
+from harness_core.config import load_config
+from harness_core.contracts import ContractValidator, ContractViolationError
+from harness_core.cost import CostTracker
+from harness_core.harness import AgentHarness
+from harness_core.lifecycle import AgentLifecycleState, LifecycleManager
+from harness_core.logger import get_logger
+from harness_core.retry import RetryPolicy, with_retry
+from harness_core.schemas import HarnessConfig, HarnessResult
+
+__version__ = "1.0.0"
+
+__all__ = [
+    "AgentHarness",
+    "AgentLifecycleState",
+    "AuditEmitter",
+    "ContractValidator",
+    "ContractViolationError",
+    "CostTracker",
+    "HarnessConfig",
+    "HarnessResult",
+    "LifecycleManager",
+    "RetryPolicy",
+    "get_logger",
+    "load_config",
+    "with_retry",
+]
