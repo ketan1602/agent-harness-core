@@ -7,7 +7,7 @@ from harness_core.schemas import HarnessResult
 
 
 @pytest.fixture
-def make_harness(harness_config, sample_input_schema, sample_output_schema):
+def make_harness(harness_config, sample_input_schema, sample_output_schema, null_stores):
     def _make(graph):
         return AgentHarness(
             graph=graph,
@@ -16,6 +16,7 @@ def make_harness(harness_config, sample_input_schema, sample_output_schema):
             input_schema=sample_input_schema,
             output_schema=sample_output_schema,
             config=harness_config,
+            stores=null_stores,
         )
     return _make
 

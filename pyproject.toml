@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agent-harness-core"
-version = "1.0.0"
+version = "1.1.0"
 description = "Foundation harness layer for the Beyond the Model series"
 requires-python = ">=3.11"
 dependencies = [
@@ -16,6 +16,11 @@ dependencies = [
     "pyyaml>=6.0",
     "structlog>=24.0.0",
     "python-dotenv>=1.0.0",
+    "asyncpg>=0.29.0",
+    "redis[asyncio]>=5.0.0",
+    "qdrant-client[asyncio]>=1.7.0",
+    "neo4j>=5.0.0",
+    "aio-pika>=9.0.0",
 ]
 
 [project.optional-dependencies]

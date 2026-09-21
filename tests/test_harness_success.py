@@ -4,7 +4,7 @@ from harness_core.harness import AgentHarness
 
 
 @pytest.fixture
-def harness(harness_config, mock_graph, sample_input_schema, sample_output_schema):
+def harness(harness_config, mock_graph, sample_input_schema, sample_output_schema, null_stores):
     return AgentHarness(
         graph=mock_graph,
         agent_name="test-agent",
@@ -12,6 +12,7 @@ def harness(harness_config, mock_graph, sample_input_schema, sample_output_schem
         input_schema=sample_input_schema,
         output_schema=sample_output_schema,
         config=harness_config,
+        stores=null_stores,
     )
 
 
