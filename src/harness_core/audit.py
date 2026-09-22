@@ -16,6 +16,9 @@ class AuditEmitter:
         self._agent_version = agent_version
         self._events: list[dict] = []
 
+    def emit(self, event_type: str, payload: dict) -> None:
+        self._emit(event_type, **payload)
+
     def emit_run_start(self, input_hash: str, input_schema_version: str) -> None:
         self._emit("run_start", input_hash=input_hash, input_schema_version=input_schema_version)
 

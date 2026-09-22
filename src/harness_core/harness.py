@@ -1,31 +1,30 @@
 from __future__ import annotations
 
-import time
 import uuid
 from typing import Any
 
 from pydantic import BaseModel
 
-from harness_core._callback import _HarnessMetricsCallback
+from harness_core._run_executor import _RunCtx, execute_run
 from harness_core._store_factory import StoreBundle, build_stores
-from harness_core.audit import AuditEmitter
+from harness_core.authority import DecisionAuthority
 from harness_core.config import load_config
+from harness_core.contract_spec import AgentContract
 from harness_core.contracts import ContractValidator
-from harness_core.cost import CostTracker
-from harness_core.lifecycle import AgentLifecycleState, LifecycleManager
 from harness_core.logger import get_logger
-from harness_core.retry import RetryPolicy, with_retry
+from harness_core.retry import RetryPolicy
 from harness_core.schemas import HarnessConfig, HarnessResult
-from harness_core.stores.circuit_breaker import CircuitOpenError
+from harness_core.sensors import SensorRunner
 
 logger = get_logger(__name__)
 
 
 class AgentHarness:
-    """
-    Wraps any LangGraph compiled graph with operational capabilities:
-    lifecycle management, retry, I/O contract validation, audit logging,
-    and automatic cost tracking via LangChain callbacks.
+    """Wraps any LangGraph compiled graph with full operational capabilities.
+
+    Lifecycle, retry, I/O contract validation, audit, cost tracking,
+    circuit breaker, checkpoint/resume, sensors, tool authority,
+    human gates, and failure classification — all config-driven.
 
     Usage:
         harness = AgentHarness(graph=my_graph, agent_name="my-agent",
@@ -44,91 +43,60 @@ class AgentHarness:
         config: HarnessConfig | None = None,
         config_path: str = "config/harness.yaml",
         stores: StoreBundle | None = None,
+        contract: AgentContract | None = None,
+        sensors: SensorRunner | None = None,
+        tool_registry: Any | None = None,
     ) -> None:
-        self._graph = graph
-        self._agent_name = agent_name
-        self._agent_version = agent_version
         self._config = config or load_config(config_path)
-        self._retry_policy = RetryPolicy(self._config)
-        self._validator = ContractValidator(input_schema, output_schema)
+        authority = DecisionAuthority(self._config.authority)
         self._stores = stores if stores is not None else build_stores()
+        self._ctx = _RunCtx(
+            graph=graph,
+            agent_name=agent_name,
+            agent_version=agent_version,
+            config=self._config,
+            retry_policy=RetryPolicy(self._config),
+            validator=ContractValidator(input_schema, output_schema),
+            stores=self._stores,
+            sensors=sensors or SensorRunner(),
+            contract=contract,
+            authority=authority,
+            tool_registry=tool_registry,
+        )
         self._run_count = 0
         self._failure_count = 0
 
-    async def run(self, input_data: dict) -> HarnessResult:
-        """Execute the graph with full operational wrapping. Never raises — always returns HarnessResult."""
-        run_id = str(uuid.uuid4())
-        start_time = time.monotonic()
+    async def run(self, input_data: dict, run_id: str | None = None) -> HarnessResult:
+        """Execute the graph. Never raises — always returns HarnessResult.
 
-        lifecycle = LifecycleManager(self._agent_name, run_id)
-        audit = AuditEmitter(run_id, self._agent_name, self._agent_version)
-        cost = CostTracker(run_id, self._config)
-        cb = _HarnessMetricsCallback()
-
-        try:
-            if await self._stores.circuit_breaker.is_open(self._agent_name):
-                raise CircuitOpenError(f"Circuit open for {self._agent_name} — too many recent failures")
-
-            validated_input = self._validator.validate_input(input_data)
-            input_hash = AuditEmitter.hash(input_data)
-
-            lifecycle.transition(AgentLifecycleState.READY, "input validated")
-            audit.emit_run_start(input_hash, self._validator.input_schema_name)
-            lifecycle.transition(AgentLifecycleState.RUNNING, "starting execution")
-            await self._stores.checkpoint.save(run_id, self._agent_name, input_data)
-
-            async def _invoke():
-                return await self._graph.ainvoke(
-                    validated_input.model_dump(),
-                    config={"callbacks": [cb], "run_id": run_id},
-                )
-
-            raw_output, attempts = await with_retry(
-                _invoke, self._retry_policy, run_id, "graph_invoke",
-            )
-
-            cost.record("total", cb.prompt_tokens, cb.completion_tokens)
-            validated_output = self._validator.validate_output(raw_output)
-            output_hash = AuditEmitter.hash(raw_output)
-
-            duration_ms = int((time.monotonic() - start_time) * 1000)
-            lifecycle.transition(AgentLifecycleState.COMPLETED, "output validated")
-            audit.emit_run_complete(output_hash, True, cost.total_cost_usd())
-            await self._stores.circuit_breaker.record_success(self._agent_name)
-            await self._stores.checkpoint.delete(run_id)
-            for event in audit.events():
-                await self._stores.event_bus.publish(event)
+        Pass run_id to resume a previously checkpointed run after a crash.
+        """
+        rid = run_id or str(uuid.uuid4())
+        result = await execute_run(self._ctx, input_data, rid)
+        if result.success:
             self._run_count += 1
-
-            return HarnessResult(
-                run_id=run_id, success=True, output=validated_output,
-                error=None, error_type=None, duration_ms=duration_ms,
-                token_usage=cost.summary(), cost_usd=cost.total_cost_usd(),
-                lifecycle_states=lifecycle.state_history(),
-                retry_attempts=attempts, audit_events=audit.events(),
-            )
-
-        except Exception as e:  # noqa: BLE001
-            duration_ms = int((time.monotonic() - start_time) * 1000)
-            error_type, error_msg = type(e).__name__, str(e)
-            try:
-                lifecycle.transition(AgentLifecycleState.FAILED, error_msg[:200])
-            except Exception:  # noqa: BLE001, S110
-                pass
-            audit.emit_run_failed(error_msg, error_type, "unknown")
-            await self._stores.circuit_breaker.record_failure(self._agent_name)
-            for event in audit.events():
-                await self._stores.event_bus.publish(event)
+        elif not result.awaiting_approval:
             self._failure_count += 1
-            logger.error("harness_run_failed", run_id=run_id, agent=self._agent_name,
-                         error_type=error_type, error=error_msg)
-            return HarnessResult(
-                run_id=run_id, success=False, output=None,
-                error=error_msg, error_type=error_type, duration_ms=duration_ms,
-                token_usage=cost.summary(), cost_usd=cost.total_cost_usd(),
-                lifecycle_states=lifecycle.state_history(),
-                retry_attempts=0, audit_events=audit.events(),
-            )
+        return result
+
+    async def resume(self, run_id: str, gate_id: str) -> HarnessResult:
+        """Resume a run paused at a human gate.
+
+        Checks the ApprovalStore for the gate decision.  If approved, re-runs
+        from the stored checkpoint.  If rejected or still pending, returns a
+        failed HarnessResult immediately.
+        """
+        record = await self._stores.approval.get(gate_id)
+        if record is None:
+            return _gate_error(run_id, gate_id, "GateNotFound", "Approval gate not found")
+        if record.status == "pending":
+            return _gate_error(run_id, gate_id, "PendingApproval", "Still awaiting approval",
+                               awaiting=True)
+        if record.status == "rejected":
+            return _gate_error(run_id, gate_id, "ApprovalRejected", "Approval was rejected")
+        checkpoint = await self._stores.checkpoint.load(run_id)
+        input_data = checkpoint.state if checkpoint else {}
+        return await self.run(input_data, run_id=run_id)
 
     @property
     def stores(self) -> StoreBundle:
@@ -147,3 +115,14 @@ class AgentHarness:
         if self._run_count == 0:
             return 0.0
         return self._failure_count / self._run_count
+
+
+def _gate_error(run_id: str, gate_id: str, error_type: str, error: str,
+                awaiting: bool = False) -> HarnessResult:
+    return HarnessResult(
+        run_id=run_id, success=False, output=None,
+        error=error, error_type=error_type, duration_ms=0,
+        token_usage={}, cost_usd=0.0, lifecycle_states=[], retry_attempts=0,
+        audit_events=[], sensor_results=[], awaiting_approval=awaiting,
+        gate_id=gate_id, failure_report=None,
+    )
