@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from harness_core.logger import get_logger
@@ -32,8 +33,15 @@ class StoreBundle:
     event_bus: AuditEventBusBase
 
 
-def build_stores() -> StoreBundle:
-    """Instantiate stores from env vars. Missing var → Null implementation (capability inactive)."""
+def build_stores(
+    embed_fn: Callable[[str], list[float]] | None = None,
+) -> StoreBundle:
+    """Instantiate stores from env vars. Missing var → Null implementation (capability inactive).
+
+    embed_fn — optional embedding function for QdrantEpisodicStore semantic search.
+    Accepts sync or async callables: ``Callable[[str], list[float]]``.
+    When omitted, Qdrant stores zero-vectors (payload search still works).
+    """
     postgres_url = os.environ.get("POSTGRES_URL")
     redis_url = os.environ.get("REDIS_URL")
     qdrant_url = os.environ.get("QDRANT_URL")
@@ -47,7 +55,7 @@ def build_stores() -> StoreBundle:
         RedisCircuitBreaker(redis_url) if redis_url else NullCircuitBreaker()
     )
     episodic: EpisodicStoreBase = (
-        QdrantEpisodicStore(qdrant_url) if qdrant_url else NullEpisodicStore()
+        QdrantEpisodicStore(qdrant_url, embed_fn=embed_fn) if qdrant_url else NullEpisodicStore()
     )
     knowledge_graph: KnowledgeGraphBase = _build_knowledge_graph(neo4j_url)
     approval: ApprovalStoreBase = (

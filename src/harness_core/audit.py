@@ -10,10 +10,19 @@ logger = get_logger(__name__)
 class AuditEmitter:
     """Emits structured audit events for every significant harness action."""
 
-    def __init__(self, run_id: str, agent_name: str, agent_version: str) -> None:
+    def __init__(
+        self,
+        run_id: str,
+        agent_name: str,
+        agent_version: str,
+        trace_id: str = "",
+        span_id: str = "",
+    ) -> None:
         self._run_id = run_id
         self._agent_name = agent_name
         self._agent_version = agent_version
+        self._trace_id = trace_id
+        self._span_id = span_id
         self._events: list[dict] = []
 
     def emit(self, event_type: str, payload: dict) -> None:
@@ -49,6 +58,8 @@ class AuditEmitter:
             "event_type": event_type,
             "timestamp": datetime.now(UTC).isoformat(),
             "run_id": self._run_id,
+            "trace_id": self._trace_id,
+            "span_id": self._span_id,
             "agent_name": self._agent_name,
             "agent_version": self._agent_version,
             **kwargs,

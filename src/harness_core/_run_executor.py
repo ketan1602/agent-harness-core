@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import secrets
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -42,10 +43,14 @@ class _RunCtx:
 async def execute_run(ctx: _RunCtx, input_data: dict, run_id: str) -> HarnessResult:
     """Core run logic — called by AgentHarness.run() and AgentHarness.resume()."""
     start = time.monotonic()
+    trace_id = secrets.token_hex(16)
+    span_id = secrets.token_hex(8)
     lifecycle = LifecycleManager(ctx.agent_name, run_id)
-    audit = AuditEmitter(run_id, ctx.agent_name, ctx.agent_version)
+    audit = AuditEmitter(run_id, ctx.agent_name, ctx.agent_version,
+                         trace_id=trace_id, span_id=span_id)
     cost = CostTracker(run_id, ctx.config)
     cb = _HarnessMetricsCallback()
+    bound_log = logger.bind(trace_id=trace_id, span_id=span_id, run_id=run_id)
 
     try:
         checkpoint = await ctx.stores.checkpoint.load(run_id)
@@ -70,6 +75,8 @@ async def execute_run(ctx: _RunCtx, input_data: dict, run_id: str) -> HarnessRes
             "configurable": {
                 "tool_registry": ctx.tool_registry,
                 "authority": ctx.authority,
+                "trace_id": trace_id,
+                "span_id": span_id,
             },
         }
 
@@ -99,6 +106,7 @@ async def execute_run(ctx: _RunCtx, input_data: dict, run_id: str) -> HarnessRes
             audit_events=audit.events(),
             sensor_results=[r.as_dict() for r in sensor_results],
             awaiting_approval=False, gate_id=None, failure_report=None,
+            trace_id=trace_id, span_id=span_id,
         )
 
     except ApprovalRequiredSignal as sig:
@@ -106,7 +114,7 @@ async def execute_run(ctx: _RunCtx, input_data: dict, run_id: str) -> HarnessRes
         await ctx.stores.approval.create(sig.gate_id, run_id, sig.prompt)
         for event in audit.events():
             await ctx.stores.event_bus.publish(event)
-        logger.info("approval_gate_raised", run_id=run_id, gate_id=sig.gate_id)
+        bound_log.info("approval_gate_raised", gate_id=sig.gate_id)
         return HarnessResult(
             run_id=run_id, success=False, output=None,
             error=sig.prompt, error_type="ApprovalRequiredSignal", duration_ms=duration_ms,
@@ -114,7 +122,7 @@ async def execute_run(ctx: _RunCtx, input_data: dict, run_id: str) -> HarnessRes
             lifecycle_states=lifecycle.state_history(), retry_attempts=0,
             audit_events=audit.events(),
             sensor_results=[], awaiting_approval=True, gate_id=sig.gate_id,
-            failure_report=None,
+            failure_report=None, trace_id=trace_id, span_id=span_id,
         )
 
     except Exception as e:  # noqa: BLE001
@@ -129,8 +137,8 @@ async def execute_run(ctx: _RunCtx, input_data: dict, run_id: str) -> HarnessRes
         for event in audit.events():
             await ctx.stores.event_bus.publish(event)
         report = _classifier.classify(run_id, error_type, error_msg)
-        logger.error("harness_run_failed", run_id=run_id, agent=ctx.agent_name,
-                     error_type=error_type, error=error_msg, category=report.category.value)
+        bound_log.error("harness_run_failed", agent=ctx.agent_name,
+                        error_type=error_type, error=error_msg, category=report.category.value)
         return HarnessResult(
             run_id=run_id, success=False, output=None,
             error=error_msg, error_type=error_type, duration_ms=duration_ms,
@@ -138,5 +146,5 @@ async def execute_run(ctx: _RunCtx, input_data: dict, run_id: str) -> HarnessRes
             lifecycle_states=lifecycle.state_history(), retry_attempts=0,
             audit_events=audit.events(),
             sensor_results=[], awaiting_approval=False, gate_id=None,
-            failure_report=report.as_dict(),
+            failure_report=report.as_dict(), trace_id=trace_id, span_id=span_id,
         )

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import inspect
 import uuid
+from collections.abc import Callable
 
 from harness_core.logger import get_logger
 from harness_core.stores.base import EpisodicStoreBase
@@ -12,7 +14,8 @@ _VECTOR_SIZE = 1536
 
 
 class NullEpisodicStore(EpisodicStoreBase):
-    async def upsert(self, run_id: str, text: str, metadata: dict) -> None:
+    async def upsert(self, run_id: str, text: str, metadata: dict,
+                     vector: list[float] | None = None) -> None:
         pass
 
     async def search(self, query: str, limit: int = 5) -> list[dict]:
@@ -23,15 +26,25 @@ class NullEpisodicStore(EpisodicStoreBase):
 
 
 class QdrantEpisodicStore(EpisodicStoreBase):
-    """Stores run summaries in Qdrant for payload-based text retrieval.
+    """Stores run summaries in Qdrant for semantic or payload-based retrieval.
 
-    Semantic (dense-vector) search requires callers to pass pre-computed
-    embeddings via the optional ``vector`` param in ``upsert``.  Without
-    vectors the store falls back to exact payload-field matching in ``search``.
+    embed_fn — optional callable that maps text → dense vector.  Accepts
+    both sync and async functions.  When omitted, upsert stores a zero
+    vector (payload-based exact-match search still works; semantic search
+    requires real embeddings).
+
+    Usage with embeddings:
+        store = QdrantEpisodicStore(qdrant_url, embed_fn=my_embed_fn)
+        # embed_fn: Callable[[str], list[float]]  (sync or async)
     """
 
-    def __init__(self, qdrant_url: str) -> None:
+    def __init__(
+        self,
+        qdrant_url: str,
+        embed_fn: Callable[[str], list[float]] | None = None,
+    ) -> None:
         self._url = qdrant_url
+        self._embed_fn = embed_fn
         self._client = None
 
     async def _get_client(self):
@@ -48,18 +61,26 @@ class QdrantEpisodicStore(EpisodicStoreBase):
                 )
         return self._client
 
+    async def _embed(self, text: str) -> list[float]:
+        if self._embed_fn is None:
+            return [0.0] * _VECTOR_SIZE
+        if inspect.iscoroutinefunction(self._embed_fn):
+            return await self._embed_fn(text)
+        return self._embed_fn(text)
+
     async def upsert(self, run_id: str, text: str, metadata: dict,
                      vector: list[float] | None = None) -> None:
         client = await self._get_client()
         from qdrant_client.models import PointStruct
-        vec = vector or [0.0] * _VECTOR_SIZE
+        vec = vector if vector is not None else await self._embed(text)
         point = PointStruct(
             id=str(uuid.uuid5(uuid.NAMESPACE_DNS, run_id)),
             vector=vec,
             payload={"run_id": run_id, "text": text, **metadata},
         )
         await client.upsert(collection_name=_COLLECTION, points=[point])
-        logger.info("episodic_upserted", run_id=run_id)
+        logger.info("episodic_upserted", run_id=run_id,
+                    semantic=self._embed_fn is not None)
 
     async def search(self, query: str, limit: int = 5) -> list[dict]:
         client = await self._get_client()
@@ -71,6 +92,17 @@ class QdrantEpisodicStore(EpisodicStoreBase):
             with_payload=True,
         )
         return [p.payload for p in results[0]]
+
+    async def search_semantic(self, query: str, limit: int = 5) -> list[dict]:
+        """Dense-vector similarity search — requires embed_fn to be set."""
+        if self._embed_fn is None:
+            raise ValueError("embed_fn required for semantic search — set it in QdrantEpisodicStore()")
+        client = await self._get_client()
+        vec = await self._embed(query)
+        results = await client.search(
+            collection_name=_COLLECTION, query_vector=vec, limit=limit, with_payload=True,
+        )
+        return [r.payload for r in results]
 
     async def ready(self) -> bool:
         try:

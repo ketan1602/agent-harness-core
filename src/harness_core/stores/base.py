@@ -47,7 +47,8 @@ class CircuitBreakerBase(ABC):
 
 class EpisodicStoreBase(ABC):
     @abstractmethod
-    async def upsert(self, run_id: str, text: str, metadata: dict) -> None: ...
+    async def upsert(self, run_id: str, text: str, metadata: dict,
+                     vector: list[float] | None = None) -> None: ...
     @abstractmethod
     async def search(self, query: str, limit: int = 5) -> list[dict]: ...
     @abstractmethod
