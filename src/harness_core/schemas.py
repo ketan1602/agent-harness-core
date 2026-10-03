@@ -22,6 +22,7 @@ class HarnessResult:
     awaiting_approval: bool = False
     gate_id: str | None = None
     failure_report: dict | None = None
+    eval_result: dict | None = None
     trace_id: str = ""
     span_id: str = ""
 

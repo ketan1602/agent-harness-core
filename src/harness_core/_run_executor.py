@@ -12,6 +12,7 @@ from harness_core.authority import DecisionAuthority
 from harness_core.contract_spec import AgentContract
 from harness_core.contracts import ContractValidator
 from harness_core.cost import CostTracker
+from harness_core.evaluator import GoalEvaluatorBase, NullGoalEvaluator
 from harness_core.failure_classifier import FailureClassifier
 from harness_core.lifecycle import AgentLifecycleState, LifecycleManager
 from harness_core.logger import get_logger
@@ -38,6 +39,7 @@ class _RunCtx:
     contract: AgentContract | None
     authority: DecisionAuthority
     tool_registry: Any | None
+    evaluator: GoalEvaluatorBase
 
 
 async def execute_run(ctx: _RunCtx, input_data: dict, run_id: str) -> HarnessResult:
