@@ -111,6 +111,21 @@ async def check_check_rejects_invalid_arguments(make):
 
 
 @check("tools")
+async def check_check_rejects_unexpected_arguments(make):
+    tools, calls = _tools(make, {"agent": {"greet"}})
+    verdict = await tools.check("greet", {"who": "ada", "note": "extra"}, "agent")
+    assert verdict["allowed"] is False and verdict["reason"].startswith("invalid_arguments")
+    assert calls == []
+
+
+@check("tools")
+async def check_unexpected_arguments_rejected_before_side_effect(make):
+    tools, calls = _tools(make, {"agent": {"greet"}})
+    await expect_raises((ValueError, TypeError), tools.invoke("greet", {"who": "a", "n": 1}, "agent"))
+    assert calls == []
+
+
+@check("tools")
 async def check_check_has_no_side_effects(make):
     tools, calls = _tools(make, {"agent": {"greet"}})
     await tools.check("greet", {"who": "ada"}, "agent")

@@ -8,7 +8,7 @@
   `ToolRegistry`, `DecisionAuthority`, `AuditEmitter` and `SensorRunner`, an alignment map of every
   existing module to a capability, and `CapabilityHarness`, which composes them with a Tool
   pre-flight check, budgets and human-in-the-loop approval (`resume`, `rejected` status).
-- `harness_core.capabilities.conformance`: a kit of 53 behavioural checks any capability
+- `harness_core.capabilities.conformance`: a kit of behavioural checks any capability
   implementation can be run through.
 - `ToolRegistry.check`: authorise and validate a tool call without executing it.
 

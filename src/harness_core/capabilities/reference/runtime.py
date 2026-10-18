@@ -62,6 +62,10 @@ class ReferenceTools:
         missing = [a for a in self._tools[tool][1] if a not in arguments]
         if missing:
             return {"allowed": False, "reason": f"invalid_arguments:{','.join(missing)}"}
+        try:
+            inspect.signature(self._tools[tool][0]).bind(**arguments)
+        except TypeError as exc:
+            return {"allowed": False, "reason": f"invalid_arguments:{exc}"}
         return {"allowed": True, "reason": "allowed"}
 
     async def invoke(self, tool: str, arguments: dict, identity: str):
