@@ -11,49 +11,18 @@ from harness_core.capabilities.bridges import (
     RetryExecution,
     SensorEvaluation,
 )
-from harness_core.capabilities.conformance import CHECKS, checks_for, run_check, run_checks
+from harness_core.capabilities.conformance import (
+    CHECKS,
+    IMPLEMENTATIONS,
+    KNOWN_GAPS,
+    checks_for,
+    run_check,
+    run_checks,
+)
 from harness_core.capabilities.model import CAPABILITIES
 from harness_core.capabilities.reference import (
-    ReferenceContext,
-    ReferenceEvaluation,
-    ReferenceExecution,
-    ReferenceGovernance,
-    ReferenceKnowledge,
-    ReferenceLearning,
-    ReferenceMemory,
-    ReferenceObservability,
-    ReferenceOrchestration,
     ReferenceTools,
 )
-
-
-def _authority_governance(grants, states=None, approvers=None):
-    return AuthorityGovernance(grants)
-
-
-IMPLEMENTATIONS = {
-    "execution": {"reference": ReferenceExecution, "bridge": RetryExecution},
-    "knowledge": {"reference": ReferenceKnowledge},
-    "context": {"reference": ReferenceContext},
-    "memory": {"reference": ReferenceMemory},
-    "tools": {"reference": ReferenceTools, "bridge": RegistryTools},
-    "orchestration": {"reference": ReferenceOrchestration},
-    "governance": {"reference": ReferenceGovernance, "bridge": _authority_governance},
-    "observability": {"reference": ReferenceObservability, "bridge": AuditObservability},
-    "evaluation": {"reference": ReferenceEvaluation, "bridge": SensorEvaluation},
-    "learning": {"reference": ReferenceLearning},
-}
-
-KNOWN_GAPS = {
-    ("governance", "bridge", name): reason for name, reason in {
-        "suspended_agent_denied": "no agent suspension in harness_core",
-        "budget_over_limit_denied": "CostTracker records spend; it enforces no limit",
-        "budget_within_limit_allowed": "CostTracker records spend; it enforces no limit",
-        "unauthorised_approver_rejected": "approval is a graph signal plus a Postgres store",
-        "authorised_approver_approved": "approval is a graph signal plus a Postgres store",
-        "lifecycle_state_reports_suspension": "LifecycleManager tracks per-run state only",
-    }.items()
-}
 
 
 def _cases():
