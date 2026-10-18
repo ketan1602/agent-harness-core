@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.4.0] - Unreleased
+## [1.4.0] - 2026-10-18
 
 ### Added
 - `harness_core.capabilities`: the Enterprise Agentic Harness Model, ten capabilities in three planes.
@@ -11,6 +11,11 @@
 - `harness_core.capabilities.conformance`: a kit of behavioural checks any capability
   implementation can be run through.
 - `ToolRegistry.check`: authorise and validate a tool call without executing it.
+
+### Changed
+- **Breaking:** `LLMGoalEvaluator` uses any OpenAI-compatible API. It reads `LLM_API_KEY`,
+  `LLM_BASE_URL` (both required) and `LLM_MODEL`, replacing `AIREFINERY_API_KEY` and `AIR_MODEL`.
+  The SDK is the optional `llm-judge` extra.
 
 ### Fixed
 - **Behaviour change:** `ToolRegistry(allowed_tools=[])` allowed every tool (fail-open). `None` still
