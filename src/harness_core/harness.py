@@ -11,6 +11,7 @@ from harness_core.authority import DecisionAuthority
 from harness_core.config import load_config
 from harness_core.contract_spec import AgentContract
 from harness_core.contracts import ContractValidator
+from harness_core.evaluator import GoalEvaluatorBase, NullGoalEvaluator
 from harness_core.logger import get_logger
 from harness_core.retry import RetryPolicy
 from harness_core.schemas import HarnessConfig, HarnessResult
@@ -46,6 +47,7 @@ class AgentHarness:
         contract: AgentContract | None = None,
         sensors: SensorRunner | None = None,
         tool_registry: Any | None = None,
+        evaluator: GoalEvaluatorBase | None = None,
     ) -> None:
         self._config = config or load_config(config_path)
         authority = DecisionAuthority(self._config.authority)
@@ -62,6 +64,7 @@ class AgentHarness:
             contract=contract,
             authority=authority,
             tool_registry=tool_registry,
+            evaluator=evaluator or NullGoalEvaluator(),
         )
         self._run_count = 0
         self._failure_count = 0
