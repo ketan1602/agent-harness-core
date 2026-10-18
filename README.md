@@ -62,6 +62,45 @@ print(result.success, result.output, result.cost_usd)
 
 ---
 
+## The Capability Model
+
+`harness_core.capabilities` organises a harness as **ten capabilities in three planes**, each with a
+contract, a reference implementation, and behavioural checks:
+
+| Plane | Capabilities |
+|---|---|
+| Runtime | Execution, Knowledge, Context, Memory, Tools, Orchestration |
+| Control | Policy & Governance |
+| Assurance | Observability, Evaluation, Learning |
+
+Loop: `Prepare -> Execute -> Observe -> Evaluate -> Improve`. Learning proposes; it never applies
+without a human approval.
+
+- `contracts/`: one async `Protocol` per capability.
+- `reference/`: small in-memory implementations that define expected behaviour.
+- `bridges.py`: the existing classes in this package (`RetryPolicy`, `ToolRegistry`, `AuditEmitter`,
+  `SensorRunner`, `DecisionAuthority`) seen through those contracts.
+- `alignment.py`: where every existing module sits in the model. Context and Learning had no home.
+- `CapabilityHarness`: composes the ten around a model's decision, with a Tool pre-flight check,
+  budgets, and **human-in-the-loop approval** (`resume`). It is distinct from `AgentHarness`, which
+  wraps a LangGraph graph.
+- `conformance/`: a kit of checks any implementation can be run through.
+
+```python
+from harness_core.capabilities import CapabilityHarness
+from harness_core.capabilities.conformance import run_checks
+
+results = await run_checks("memory", my_memory_factory)      # one result per check
+paused = await harness.run(manifest, request)                # status "awaiting_approval"
+done = await harness.resume(manifest, paused.trace_id, "supervisor-1")   # a human approves
+```
+
+Factory shapes for each capability are in `conformance/kit.py`. Known gaps in the bridges (agent
+suspension, budget enforcement, callable approval) are recorded in
+`tests/capabilities/test_conformance.py` as strict expected failures, so a closed gap is noticed.
+
+---
+
 ## Public API
 
 | Name | Description |

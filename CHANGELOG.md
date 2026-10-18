@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.4.0] - Unreleased
+
+### Added
+- `harness_core.capabilities`: the Enterprise Agentic Harness Model, ten capabilities in three planes.
+  Async Protocol contracts, in-memory reference implementations, bridges onto `RetryPolicy`,
+  `ToolRegistry`, `DecisionAuthority`, `AuditEmitter` and `SensorRunner`, an alignment map of every
+  existing module to a capability, and `CapabilityHarness`, which composes them with a Tool
+  pre-flight check, budgets and human-in-the-loop approval (`resume`, `rejected` status).
+- `harness_core.capabilities.conformance`: a kit of 53 behavioural checks any capability
+  implementation can be run through.
+- `ToolRegistry.check`: authorise and validate a tool call without executing it.
+
+### Fixed
+- **Behaviour change:** `ToolRegistry(allowed_tools=[])` allowed every tool (fail-open). `None` still
+  allows every registered tool; a list, including an empty one, now allows exactly those.
+- `ToolRegistry.dispatch` could not call a tool that has an argument named `name`; `name` and
+  `authority` are now positional-only.
+- `AgentHarness` could not be constructed after the evaluator commit (a required `evaluator` was
+  never supplied). It now accepts an optional evaluator and defaults to `NullGoalEvaluator`.
+
+### Notes
+- Entries for 1.1.0 to 1.3.0 were not recorded here.
+
 ## [1.0.0] - 2026-09-20
 
 ### Added
