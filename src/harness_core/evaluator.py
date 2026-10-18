@@ -56,25 +56,27 @@ class NullGoalEvaluator(GoalEvaluatorBase):
 
 
 class LLMGoalEvaluator(GoalEvaluatorBase):
-    """Calls an AI Refinery judge LLM to evaluate whether output satisfies done_when.
+    """Calls a judge LLM behind an OpenAI-compatible API to evaluate whether output satisfies done_when.
 
-    Reads AIREFINERY_API_KEY from env (required).
-    Reads HARNESS_EVAL_MODEL, falls back to AIR_MODEL.
+    Reads LLM_API_KEY and LLM_BASE_URL from env (both required).
+    Reads HARNESS_EVAL_MODEL, falls back to LLM_MODEL, then to openai/gpt-oss-120b.
     """
 
     def __init__(self) -> None:
-        api_key = os.environ.get("AIREFINERY_API_KEY", "")
-        if not api_key:
-            raise ValueError("AIREFINERY_API_KEY must be set to use LLMGoalEvaluator")
-        self._api_key = api_key
+        missing = [v for v in ("LLM_API_KEY", "LLM_BASE_URL") if not os.environ.get(v)]
+        if missing:
+            raise ValueError(f"{' and '.join(missing)} must be set to use LLMGoalEvaluator")
+        self._api_key = os.environ["LLM_API_KEY"]
+        self._base_url = os.environ["LLM_BASE_URL"]
         self._model = (
             os.environ.get("HARNESS_EVAL_MODEL")
-            or os.environ.get("AIR_MODEL", "openai/gpt-oss-120b")
+            or os.environ.get("LLM_MODEL")
+            or "openai/gpt-oss-120b"
         )
 
     async def evaluate(self, output: str, criterion: str) -> EvalResult:
-        from air import AsyncAIRefinery  # lazy — avoids import-time API key check
-        client = AsyncAIRefinery(api_key=self._api_key)
+        from openai import AsyncOpenAI  # lazy — avoids import-time API key check
+        client = AsyncOpenAI(api_key=self._api_key, base_url=self._base_url)
         user_msg = f"Completion criterion:\n{criterion}\n\nAgent output:\n{output}"
         try:
             response = await client.chat.completions.create(
