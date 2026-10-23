@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from datetime import UTC, datetime
 
 from harness_core.measure.stats import proportion
@@ -57,9 +58,15 @@ def _gateway(via: dict) -> dict:
             "token_gap": reported - total if total is not None else None}
 
 
+def _normalizations(cases: list[dict]) -> dict:
+    kinds = Counter(k for r in cases for k in (r.get("normalizations") or []))
+    return {"normalized_decisions": sum(bool(r.get("normalizations")) for r in cases),
+            "normalizations_by_kind": dict(kinds)}
+
+
 def _framework(run: dict) -> dict:
     direct, via = run["direct"]["cases"], run["via_gateway"]["cases"]
-    return {"direct": _arm(direct), "via_gateway": _arm(via),
+    return {**_normalizations(via), "direct": _arm(direct), "via_gateway": _arm(via),
             "decision_equivalence": _equivalence(direct, via), "gateway": _gateway(run["via_gateway"])}
 
 

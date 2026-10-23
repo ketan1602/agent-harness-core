@@ -12,6 +12,7 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from harness_core.adapters.normalize import normalize_choice
 from harness_core.capabilities import Model, ModelDecision, ModelRequest
 from harness_core.scenarios.support.llm import SYSTEM_PROMPT, config_error, model_id, user_message
 from harness_core.scenarios.support.support import ModelTrace
@@ -64,6 +65,10 @@ def framework_model(decide: Decider, case: dict, trace: ModelTrace,
                                             timeout=decide_timeout())
         finally:
             trace.seconds += time.perf_counter() - started
+        from harness_core.adapters.capture import stub_tools
+
+        choice, normalized = normalize_choice(choice, stub_tools([]))
+        trace.normalized.append(normalized)
         decision = ModelDecision(choice.tool, dict(choice.arguments),
                                  case.get("estimated_tokens") or choice.tokens, 0.0)
         trace.decisions.append(decision)

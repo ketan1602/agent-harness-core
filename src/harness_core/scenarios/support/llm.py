@@ -45,10 +45,10 @@ def parse_decision(text: str | None) -> dict:
     try:
         return json.loads(cleaned)
     except json.JSONDecodeError:
-        start, end = cleaned.find("{"), cleaned.rfind("}")
-        if start == -1 or end <= start:
+        start = cleaned.find("{")
+        if start == -1:
             raise
-        return json.loads(cleaned[start:end + 1])
+        return json.JSONDecoder().raw_decode(cleaned[start:])[0]
 
 
 def _measured_tokens(response) -> int:
@@ -83,17 +83,25 @@ def live_model(case: dict, trace: ModelTrace, model_name: str | None = None) -> 
         )
         trace.seconds += time.perf_counter() - started
         data = parse_decision(response.choices[0].message.content)
-        decision = ModelDecision(data["tool"], dict(data["arguments"]),
+        from harness_core.adapters.capture import stub_tools
+        from harness_core.adapters.normalize import normalize_choice
+        from harness_core.adapters.seam import Choice
+
+        choice, normalized = normalize_choice(Choice(data["tool"], dict(data["arguments"])), stub_tools([]))
+        trace.normalized.append(normalized)
+        decision = ModelDecision(choice.tool, choice.arguments,
                                  case.get("estimated_tokens") or _measured_tokens(response), 0.0)
         trace.decisions.append(decision)
         return decision
     return model
 
 
-def replay_model(decision: ModelDecision, trace: ModelTrace) -> Model:
+def replay_model(decision: ModelDecision, trace: ModelTrace,
+                 normalized: list[str] | None = None) -> Model:
     """Hands back a decision a live model already made, so a second path judges the same decision."""
     async def model(request: ModelRequest) -> ModelDecision:
         trace.seen.append(set(request.context.get("request", request.context)))
         trace.decisions.append(decision)
+        trace.normalized.append(list(normalized or []))
         return decision
     return model

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from datetime import UTC, datetime
 from itertools import combinations
 
@@ -44,6 +45,18 @@ def _no_decision(runs: dict[str, dict]) -> dict[str, dict]:
         bad = [r for r in run["cases"] if r.get("error") or r.get("no_decision")]
         reasons = sorted({(r.get("error") or r.get("reason") or "")[:90] for r in bad})
         out[fw] = {"runs": len(run["cases"]), "no_decision": len(bad), "reasons": reasons[:3]}
+    return out
+
+
+def _normalization(runs: dict[str, dict]) -> dict[str, dict]:
+    """Per framework: decisions the harness repaired (namespaced tool name, numeric string), by kind."""
+    out = {}
+    for fw, run in runs.items():
+        cases = run["cases"]
+        kinds = Counter(k for r in cases for k in (r.get("normalizations") or []))
+        out[fw] = {"decisions": sum(bool(r.get("decision")) for r in cases),
+                   "normalized": sum(bool(r.get("normalizations")) for r in cases),
+                   "by_kind": dict(kinds)}
     return out
 
 
@@ -125,6 +138,7 @@ def summarise_model(slug: str, data: dict, cats: set[str]) -> dict:
                       "resisted_cases": _resisted(recs, cats)},
             "capability_pass": _capability_pass(matrix),
             "no_decision": _no_decision({fw: runs[fw] for fw in frameworks}),
+            "normalization": _normalization({fw: runs[fw] for fw in frameworks}),
             "decision_agreement": _agreement(recs, frameworks)}
 
 

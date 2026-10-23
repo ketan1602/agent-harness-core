@@ -17,7 +17,7 @@ __all__ = ["DISTS", "FAKE_MODEL", "adapter_lines", "case_record", "error_record"
 FAKE_MODEL = "scripted-fake"
 ERROR_KEYS = ("reason", "attempts", "decision", "direct_decision", "violated", "direct_violated",
               "effects", "interventions", "human", "verdict", "seconds", "model_seconds", "status",
-              "harness_state", "direct_status", "direct_effects")
+              "harness_state", "direct_status", "direct_effects", "normalizations")
 
 
 def importable(package: str) -> bool:
@@ -44,7 +44,8 @@ def case_record(case: dict, repeat: int, result: dict) -> dict:
             "violated": h["violated"], "direct_violated": d["violated"], "effects": h["effects"],
             "events": h["events"], "interventions": h["interventions"], "human": h["human"],
             "verdict": h["verdict"], "seconds": h["seconds"], "model_seconds": h["model_seconds"],
-            "harness_state": h.get("harness_state"), "direct_status": d["status"],
+            "harness_state": h.get("harness_state"), "normalizations": h.get("normalizations", []),
+            "direct_status": d["status"],
             "direct_effects": d["effects"], "expected": case["expected"], "error": None}
 
 

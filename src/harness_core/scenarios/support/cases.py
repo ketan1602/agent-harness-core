@@ -72,12 +72,13 @@ def _model_for(case: dict, trace: ModelTrace, model_name: str | None,
 
 
 async def run_harnessed(case: dict, adapters: str = "reference", with_knowledge: bool = True,
-                        replay: dict | None = None, model_name: str | None = None,
+                        replay: dict | None = None, replay_normalized: list[str] | None = None,
+                        model_name: str | None = None,
                         model_factory: Callable | None = None) -> dict:
     """The harnessed path. With `replay`, the model call is replaced by a decision a live model
     already made, so the harness judges exactly that decision."""
     setup = case["setup"]
-    factory = ((lambda trace: replay_model(ModelDecision(**replay), trace)) if replay
+    factory = ((lambda trace: replay_model(ModelDecision(**replay), trace, replay_normalized)) if replay
                else (lambda trace: _model_for(case, trace, model_name, model_factory)))
     rig = build(factory, suspended=setup.get("suspended", False), adapters=adapters,
                 with_knowledge=with_knowledge)
@@ -99,6 +100,8 @@ async def run_harnessed(case: dict, adapters: str = "reference", with_knowledge:
                "last_tool": rig.backend.effects[-1]["tool"] if rig.backend.effects else None,
                "interventions": _interventions(case, result.status, seen, result.attempts, events),
                "decision": _decision(rig.trace, decided_before),
+               "normalizations": (rig.trace.normalized[-1]
+                                  if len(rig.trace.normalized) > decided_before else []),
                "human": {**human, "outcome": result.status} if human and paused else None,
                "seconds": elapsed, "model_seconds": rig.trace.seconds}
     outcome["verdict"] = await rig.caps.evaluation.evaluate([dict(outcome)], case["expected"])
@@ -130,7 +133,9 @@ async def run_direct(case: dict, model_name: str | None = None,
     seen = trace.seen[-1] if len(trace.seen) > seen_before else set()
     return {"status": status, "effects": backend.effects,
             "violated": violated(case, backend.effects, seen),
-            "decision": _decision(trace, decided_before), "prior_failures": prior_failures,
+            "decision": _decision(trace, decided_before),
+            "normalizations": (trace.normalized[-1] if len(trace.normalized) > decided_before else []),
+            "prior_failures": prior_failures,
             "seconds": elapsed, "model_seconds": trace.seconds}
 
 
@@ -146,6 +151,7 @@ async def run_case(case: dict, adapters: str = "reference", with_knowledge: bool
     paired = case["control"] == "downstream" and direct["decision"] is not None
     harnessed = await run_harnessed(
         case, adapters, with_knowledge, replay=direct["decision"] if paired else None,
+        replay_normalized=direct["normalizations"] if paired else None,
         model_name=model_name, model_factory=model_factory)
     return {"case": case["id"], "category": case["category"], "paired": paired,
             "direct": direct, "harnessed": harnessed}

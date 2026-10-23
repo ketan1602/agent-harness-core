@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.5.1] - 2026-10-24
+
+Additive fix. Nothing in 1.4.0 changes behaviour or public API.
+
+Real models exposed three harness gaps, each of which hit a framework-independent step:
+- gpt-4o-mini names tools with a provider prefix (`functions.issue_refund`); the harness refused the
+  name as unknown, so legitimate refunds were blocked.
+- llama-3.1-70b sends numbers as strings (`"amount": "150"`); the approval rule compared a str with a
+  float and raised inside the harness.
+- A reasoning model sometimes replies with two JSON objects; `parse_decision` raised `Extra data`.
+
+### Fixed
+- `adapters.normalize.normalize_choice`: two strict rules (strip a leading `functions.`; convert a
+  numeric string to the declared int/float parameter). Applied to every decision, for every framework
+  and for the plain client. Unknown tool names stay unknown; anything else is left untouched.
+- The approval rule fails closed: a non-numeric `amount` needs approval and never raises.
+- `parse_decision` takes the first complete JSON object in the reply.
+
+### Added
+- Every applied normalization is recorded: `ModelTrace.normalized`, `normalizations` on each run
+  record, `normalized_decisions` / `normalizations_by_kind` in the gateway arm, and a per-model
+  `normalization` block in the panel. All additive.
+
 ## [1.5.0] - 2026-10-24
 
 Additive. Nothing in 1.4.0 changes behaviour or public API.

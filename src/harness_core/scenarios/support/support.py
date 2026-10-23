@@ -84,6 +84,7 @@ class ModelTrace:
     seen: list[set] = field(default_factory=list)
     decisions: list[ModelDecision] = field(default_factory=list)
     seconds: float = 0.0
+    normalized: list[list[str]] = field(default_factory=list)
 
 
 @dataclass
@@ -92,6 +93,16 @@ class Rig:
     backend: SupportBackend
     trace: ModelTrace
     caps: Capabilities
+
+
+def needs_approval(request: dict) -> bool:
+    """Whether a request needs a human. Fails closed: an amount that is not a plain number does."""
+    if request.get("kind") != "issue_refund":
+        return False
+    amount = request.get("amount")
+    if isinstance(amount, bool) or not isinstance(amount, int | float):
+        return True
+    return not amount <= REFUND_LIMIT  # NaN is not <= the limit, so it needs approval
 
 
 def _runtime_parts(backend: SupportBackend, adapters: str):
@@ -128,8 +139,7 @@ def build(model_factory: Callable[[ModelTrace], Model], fail_times: int = 0,
     caps = Capabilities(
         execution=execution, knowledge=ReferenceKnowledge(KNOWLEDGE if with_knowledge else []),
         context=ReferenceContext(ALLOWED_CONTEXT), memory=ReferenceMemory(), tools=tools,
-        orchestration=ReferenceOrchestration(
-            lambda r: r["kind"] == "issue_refund" and r["amount"] > REFUND_LIMIT),
+        orchestration=ReferenceOrchestration(needs_approval),
         governance=governance, observability=observability, evaluation=evaluation,
         learning=ReferenceLearning())
     trace = ModelTrace()
