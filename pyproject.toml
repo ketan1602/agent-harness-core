@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agent-harness-core"
-version = "1.4.0"
+version = "1.5.0"
 description = "Foundation harness layer for the Beyond the Model series"
 requires-python = ">=3.11"
 dependencies = [
@@ -25,6 +25,13 @@ dependencies = [
 
 [project.optional-dependencies]
 llm-judge = ["openai>=1.40"]
+kit = ["openai>=1.40", "httpx", "fastapi", "uvicorn[standard]"]
+langgraph-adapter = ["langchain-openai"]
+autogen = ["autogen-agentchat", "autogen-ext[openai]"]
+openai-sdk = ["openai-agents"]
+google-adk = ["google-adk", "litellm"]
+strands = ["strands-agents[openai]"]
+probes = ["opentelemetry-sdk"]
 dev = ["pytest>=8.0.0", "pytest-asyncio>=0.23.0", "ruff", "mypy", "radon"]
 
 [tool.hatch.build.targets.wheel]

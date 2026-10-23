@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.5.0] - 2026-10-24
+
+Additive. Nothing in 1.4.0 changes behaviour or public API.
+
+### Added
+- `harness_core.adapters`: the framework seam, stub-tool capture, registry and one adapter each for
+  LangGraph, AutoGen, OpenAI Agents SDK, Google ADK and Strands (with the adapter-contract guard).
+- `harness_core.gateway`: the harness-owned model gateway (app, upstream, recorder, server) and
+  `diagnostics` (User-Agent probe).
+- `harness_core.scenarios.support`: the 16-case support-agent scenario, runners, state read-back and
+  capability mapping; `cases.json` ships as package data.
+- `harness_core.measure`: store, stats, matrix, inventory, panel, gateway arm, native-probe scores,
+  and the run logic (`runs`, `arm`, `panel_runner`, `inventory_runner`, `probes_runner`) behind one CLI:
+  `python -m harness_core.measure.cli <matrix|inventory|panel|gateway-arm|probes|gateway-ua>`.
+- `harness_core.probes`: native probes (telemetry, runaway, tools) and the scripted endpoint.
+- `harness_core.testing`: `fake_endpoint`, `fake_llm`, `gateway_upstream` test doubles.
+- Optional extras: `kit`, `langgraph-adapter`, `autogen`, `openai-sdk`, `google-adk`, `strands`,
+  `probes`. There is deliberately no all-in-one extra: Strands conflicts with the others on `openai`.
+
+### Changed
+- The measurements directory is `Path.cwd() / "measurements"` by default. The override env var is
+  now `HARNESS_MEASUREMENTS_DIR` (absolute, or relative to the working directory); it replaces the
+  article repo's `ENG06_MEASUREMENTS_DIR`.
+
 ## [1.4.0] - 2026-10-18
 
 ### Added
