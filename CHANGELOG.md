@@ -61,7 +61,7 @@ Additive. Nothing in 1.4.0 changes behaviour or public API.
 
 ### Changed
 - **Breaking:** `LLMGoalEvaluator` uses any OpenAI-compatible API. It reads `LLM_API_KEY`,
-  `LLM_BASE_URL` (both required) and `LLM_MODEL`, replacing `AIREFINERY_API_KEY` and `AIR_MODEL`.
+  `LLM_BASE_URL` (both required) and `LLM_MODEL`, replacing the earlier vendor-specific variables.
   The SDK is the optional `llm-judge` extra.
 
 ### Fixed
