@@ -1,0 +1,6 @@
+# Synthetic fixture repos: seeded bugs and fixed formatting are deliberate, so neither lint nor format apply.
+[lint]
+exclude = ["*"]
+
+[format]
+exclude = ["*"]

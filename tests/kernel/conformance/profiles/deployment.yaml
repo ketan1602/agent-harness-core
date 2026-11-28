@@ -1,0 +1,38 @@
+# Deployment profile for the hook-protection floor test: a valid profile whose hook chain the test rewrites.
+contract_version: 1
+name: deployment
+owner: platform-delivery-team
+purpose_and_scope:
+  may: [deploy services to staging and production, roll back]
+  may_not: [modify IAM, change network policy, delete namespaces]
+model: { primary: primary-model, fallback: fallback-model, cost_cap_usd: 2.00 }
+tools:
+  - { name: apply_manifest, risk_tier: reversible_write, idempotent: true }
+  - { name: rollout_status, risk_tier: read, idempotent: true }
+  - { name: rollback, risk_tier: reversible_write, idempotent: true }
+permissions:
+  default: deny
+  rules:
+    - { tool: apply_manifest, env: staging, action: allow }
+    - { tool: apply_manifest, env: production, action: ask }
+sandbox: { backend: container, network: [cluster-api], credentials: deploy-role }
+loop_limits: { max_steps: 40, wall_clock_min: 30, on_stuck: abort_and_rollback }
+verification:
+  require:
+    - health_checks_green_for: 10m
+    - error_rate_within_baseline: true
+    - rollback_path_confirmed: true
+stop_conditions: { success: verification_passed, failure: rollback_completed }
+escalation: { on_rollback_failure: page_oncall }
+approval_policy: { triggers: [production_apply], approvers: [platform-oncall], timeout_min: 30 }
+rollback: { handler: rollback, test: tests/test_rollback.py }
+cross_profile_calls:
+  - { profile: security, before: production_apply, expects: scan_report }
+eval_cases:
+  - { name: known_bad_manifest, known_bad: true }
+  - { name: partial_rollout }
+  - { name: flaky_health_check }
+online_eval:
+  sample_rate: 0.10
+  always_sample: [denied_by_policy, failed_needs_human, rollback_triggered, verifier_veto]
+hooks: { chain: [trace, scrubbing, audit_note] }
