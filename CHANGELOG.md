@@ -1,5 +1,93 @@
 # Changelog
 
+## [2.0.0] - 2026-11-28
+
+Breaking release, because the install changes. The 1.x public API (`harness_core.__all__`) is
+unchanged. New code lives in two new namespaces, `harness_core.kernel` and `harness_core.engine`;
+nothing is re-exported from the top level.
+
+### Added: `harness_core.kernel`, a synchronous agent kernel
+- `loop`: multi-step loop with hard limits (steps, cost, tokens, wall clock), a stuck-call
+  detector, a verify gate, checkpoints and resume; `build_loop`; `run_interactive` and `run_yolo`.
+- `provider`: a direct OpenAI-compatible client configured only from `LLM_API_KEY`,
+  `LLM_BASE_URL` and `LLM_MODEL` (no defaults), classified errors, a capped repair retry, a
+  `token_source` seam, a transport choice (`LLM_TRANSPORT=httpx|openai`), and translation of the
+  loop's internal history to the OpenAI wire format.
+- `auth`: OAuth 2.0 client-credentials and RFC 8693 token-exchange sources with caching, one
+  refresh under concurrency, issuer discovery, and a secrecy guarantee (no secret or token in logs,
+  reprs or exceptions).
+- `tools`, `skills`: file, search and shell tools with confinement and per-call risk; deferred tool
+  loading; `SKILL.md` skills following the Agent Skills convention, with three levels of
+  progressive disclosure, hash pinning, and `write_skill`, which always needs a human approval.
+- `policy`, `approvals`: default-deny allow/ask/deny with risk tiers and path confinement; a
+  **hardline blocklist that nothing can override** (not an allow rule, an approval, a permissive
+  policy, resume, or YOLO) and a **dangerous-pattern list** that always needs approval; approvals
+  that are single use, call-bound and never grantable by the run's own actor; **approval expiry
+  (300 s by default, then denied)**; CLI and callback prompters; **YOLO** auto-approval that
+  skips the prompt but can never lift a hardline refusal or a deny. An optional Rego mirror ships
+  as package data.
+- `memory`: `MEMORY.md` and `USER.md`, searchable session history on SQLite FTS5, and a plugin
+  seam with failure isolation. Text the model wrote earlier re-enters the prompt as untrusted
+  data, never as an instruction.
+- `mcp`: a Model Context Protocol client (stdio and streamable HTTP; tools only) whose tool tiers
+  and allow-list come only from the operator, with schema validation before sending and
+  untrusted, scrubbed results.
+- `sandboxes`: a Docker provider with fixed isolation flags (no network, all capabilities
+  dropped, read-only root, non-root, limits), a sandbox client, file tools that run inside the
+  container, and backend selection by `HARNESS_SANDBOX`.
+- `scenarios`: the support-agent ("spine") tools and a small SQL toolset, with an argument-aware
+  refund tier so a business threshold such as "refunds above N need a supervisor" is expressed in
+  the kernel.
+- `trace`, `subagents`: content-free traces with record, replay and regression; sub-agents with a
+  narrowed tool list, and `spawn_many` for **concurrent children** under a thread-safe budget
+  ledger.
+- `profile_spec`, `profiles`, `pilot`: a strict profile spec (unknown keys rejected, non-deny
+  default reported), a coding profile and a pilot with 30 seed cases.
+- `evals`: case format, deterministic checks before an independent judge, baseline gate, and a
+  mutation check (`python -m harness_core.kernel.evals.mutation`) that breaks each of 19 safety
+  floors in a temporary copy and requires the conformance suite to go red.
+
+### Added: `harness_core.engine`, a durable run engine
+Step journal, leases with fencing, durable waits (approval, event, timer, child run), signals,
+cancel, deadline, budget, child runs, fair claim, a transactional outbox with relay, audit with
+redaction, a worker (`python -m harness_core.engine.worker`) and triggers. In-memory store in the
+base install; Postgres store and HTTP API (JWT-validated) as the `postgres` and `engine-api` extras.
+It never runs the agent loop and does not import `harness_core.kernel`.
+
+### Changed (breaking)
+- Lean install. The base dependencies are now `langchain-core`, `pydantic`, `pyyaml`, `structlog`
+  and `httpx`. The database and queue clients moved to the `stores` extra, `langgraph` to
+  `langgraph-adapter` and `probes`, and `python-dotenv` to `kit`. `anthropic` and
+  `langchain-anthropic` were unused and are removed. Measured on Python 3.14 (macOS): the base
+  install went from 65 packages and 211 MB (1.5.1) to 36 packages and 62 MB.
+- Install the `stores` extra if you use `build_stores` or `HealthChecker` against real backends.
+- New extras: `openai`, `postgres`, `engine-api`, `test-interop`, `stores`.
+
+### Fixed
+- An unused import in `_run_executor.py`.
+
+### Verified against real services (not only test doubles)
+- A live model: a two-turn tool round trip through the provider, and the kernel quickstart
+  (lookup, refund held at "ask", approved, resumed, completed). A live model attempting
+  `delete_database` with the tool allow-listed and YOLO on was refused (`hardline`).
+- A real `postgres:16`: the engine's full suite including all 52 conformance tests on Postgres.
+- A real container (`python:3.12-slim`): the 11 Docker sandbox isolation tests.
+- A real OPA 1.21.1: the Rego unit tests and 44 Python-versus-Rego parity tests.
+- Real MCP servers built with the official SDK, over stdio and streamable HTTP.
+
+### Notes
+- Some OpenAI-compatible endpoints accept or reject a client by its User-Agent. One tested
+  endpoint rejected the default `httpx` identity with 401 and accepted the official OpenAI SDK. The
+  provider never impersonates another client: set `LLM_TRANSPORT=openai` (with the `openai`
+  extra) to use the real SDK, and run `python -m harness_core.measure.cli gateway-ua` to see what
+  your endpoint accepts.
+- The hardline and dangerous lists are pattern-based, not containment: they do not see through
+  interpreters (`python -c ...`) or commands hidden behind variables. Run untrusted work in the
+  container sandbox.
+- Not included: a Kubernetes sandbox provider, remote sandbox services, an MCP-served sandbox, MCP
+  resources/prompts/sampling/roots, a bridge that runs the kernel loop as a durable engine
+  activity, and memory wiring inside `build_loop` (the application passes memory in).
+
 ## [1.5.1] - 2026-10-24
 
 Additive fix. Nothing in 1.4.0 changes behaviour or public API.
