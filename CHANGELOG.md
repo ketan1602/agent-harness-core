@@ -1,5 +1,36 @@
 # Changelog
 
+## [2.1.0] - 2026-11-28
+
+Additive release: no existing name changes. `harness_core.engine` and `harness_core.kernel` stay
+independent (neither imports the new package).
+
+### Added: `harness_core.bridge`, the kernel loop as a durable engine activity
+- `BridgeActivity` runs the kernel loop for a claimed engine run and is registered with the
+  engine worker by `register_agent_activity`. A run can wait hours for a human approval, survive
+  a worker crash, honour cancel and budget, and resume from its last checkpoint.
+- **Durable approval**: at an `awaiting_approval` stop the activity opens an engine approval wait on
+  the kernel request id and returns, which frees the lease. A grant, a denial or an expiry
+  re-queues the run and the next claim resumes it. `EngineApprovals` is the kernel `Approvals`
+  interface over the settled engine wait, so a decision made through the engine (or its HTTP
+  API) is what `resume` sees; grants stay single use and bound to the full call hash.
+- **Budget and cancel**: kernel `Limits` come from the run's `Budget` (`limits_from_budget`);
+  tokens and cost are reported to the engine at every kernel step; a cancel stops the loop at the
+  next step boundary and the run ends cancelled.
+- **Crash and fencing**: every write passes the lease fence first, so a stale worker is stopped
+  (`StaleEpoch` is never swallowed). Tool calls are journalled by call id: a completed call is not
+  executed again after a crash, and a non-idempotent call left in doubt ends the run
+  `needs_human`.
+- `RunPayloads` keeps the task, tools, policy, provider and checkpoints on the application side
+  (`InMemoryPayloads`, `DirectoryPayloads`). The engine journal receives only ids, hashes,
+  counts, statuses and usage.
+- **Approval loops end**: `BridgeConfig.max_approval_rounds` (default 3) caps the approval requests
+  one run may raise; past it the run ends failed `approval_rounds_exceeded` and the pending call is
+  recorded as never executed. The kernel's stuck detector is seeded from the history on every
+  segment, so a repeated denied call trips it across a park or a crash.
+- Kernel stop reasons map to engine outcomes by one table (`OUTCOMES`); counters for segments,
+  approvals waited and resumed, and resumes after a crash.
+
 ## [2.0.0] - 2026-11-28
 
 Breaking release, because the install changes. The 1.x public API (`harness_core.__all__`) is

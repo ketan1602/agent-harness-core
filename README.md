@@ -263,6 +263,41 @@ LLM_API_KEY=... LLM_BASE_URL=... LLM_MODEL=... pytest -m live            # a rea
 
 ---
 
+## Durable agent runs (2.1)
+
+`harness_core.bridge` runs the kernel loop as an engine activity. It is the only package that imports
+both `harness_core.kernel` and `harness_core.engine`.
+
+```python
+from harness_core.bridge import (
+    BridgeActivity, BridgeConfig, Capabilities, DirectoryPayloads, register_agent_activity,
+)
+from harness_core.engine import Budget
+from harness_core.engine.engine import Engine
+from harness_core.engine.stores.postgres import DbClock, PostgresStore
+from harness_core.engine.worker import ActivityRegistry
+
+store = PostgresStore()                          # HARNESS_ENGINE_DATABASE_URL
+engine = Engine(store, DbClock(store), lease_ttl_s, approvals=approvals_port)
+payloads = DirectoryPayloads(root, lambda run_id: Capabilities(provider, tools, policy))
+config = BridgeConfig(telemetry, approval_timeout_s=3600.0)   # no default: say how long approvals live
+registry = ActivityRegistry()                    # serve it with HARNESS_ENGINE_ACTIVITIES=pkg.mod:registry
+register_agent_activity(registry, "agent_run", BridgeActivity(engine, payloads, config))
+
+run = engine.start_run("owner", "agent-1", "agent_run", Budget(max_tokens=50_000))
+payloads.put_task(run.run_id, "task text")       # the task never enters the engine
+```
+
+`build_engine()` does not wire an Approvals port, and an approval wait needs one, so the engine that
+the activity uses is built as above with `approvals=` (the engine's own `Approvals` protocol).
+
+At an approval stop the activity records the checkpoint, opens an engine approval wait on the kernel
+request id and frees the lease. Whoever decides through the engine settles the wait, the run is
+re-queued, and the next claim resumes the loop: a grant executes the exact call once, a denial fails
+the call, an expiry ends the run `expired`. Cancel stops the loop at the next step boundary. A
+crash resumes from the last checkpoint and never repeats a completed tool call. The engine sees ids,
+hashes, counts, statuses and usage only.
+
 ## Public API
 
 | Name | Description |
