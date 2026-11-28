@@ -62,3 +62,39 @@ def test_list_tools_returns_all_registered(registry):
     names = [t["name"] for t in tools]
     assert "search" in names
     assert "delete" in names
+
+
+def test_an_empty_allow_list_allows_nothing_and_none_allows_everything():
+    async def noop():
+        return "ok"
+
+    denied, open_ = ToolRegistry(allowed_tools=[]), ToolRegistry()
+    for reg in (denied, open_):
+        reg.register("noop")(noop)
+    authority = DecisionAuthority.DECIDE_WITHIN_SCOPE
+    assert denied.check("noop", authority)["allowed"] is False
+    assert open_.check("noop", authority)["allowed"] is True
+
+
+async def test_a_tool_can_have_an_argument_called_name():
+    reg = ToolRegistry()
+
+    @reg.register("label")
+    def label(name):
+        return f"label:{name}"
+
+    assert await reg.dispatch("label", DecisionAuthority.DECIDE_WITHIN_SCOPE, name="x") == "label:x"
+
+
+def test_check_reports_each_kind_of_rejection_without_executing():
+    calls = []
+    reg = ToolRegistry(allowed_tools=["greet"])
+    reg.register("greet")(lambda who: calls.append(who))
+    reg.register("wipe")(lambda: calls.append("wipe"))
+    full = DecisionAuthority.DECIDE_WITHIN_SCOPE
+    assert reg.check("greet", full, who="ada")["allowed"] is True
+    assert reg.check("nope", full)["reason"].startswith("unknown_tool")
+    assert reg.check("wipe", full)["reason"].startswith("tool_not_allowed")
+    assert reg.check("greet", full)["reason"].startswith("invalid_arguments")
+    assert reg.check("greet", DecisionAuthority.ADVISE_ONLY, who="ada")["reason"].startswith("authority")
+    assert calls == []

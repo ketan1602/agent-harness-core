@@ -1,0 +1,37 @@
+# The coding profile (profiles/coding.py) expressed as a profile file. Rollback handler and eval names are descriptive placeholders.
+contract_version: 1
+name: coding
+owner: harness-platform-team
+purpose_and_scope:
+  may: [read and edit files in the workspace, run allow-listed commands, run the verify command]
+  may_not: [touch .env or .git, push, run unlisted shell commands without approval]
+model: { primary: primary-model, fallback: fallback-model, cost_cap_usd: 0.50 }
+tools:
+  - { name: read_file, risk_tier: read, idempotent: true }
+  - { name: list_dir, risk_tier: read, idempotent: true }
+  - { name: grep, risk_tier: read, idempotent: true }
+  - { name: write_file, risk_tier: reversible_write }
+  - { name: edit_file, risk_tier: reversible_write }
+  - { name: shell, risk_tier: reversible_write }
+permissions:
+  default: deny
+  rules:
+    - { tool: read_file, action: allow }
+    - { tool: list_dir, action: allow }
+    - { tool: grep, action: allow }
+    - { tool: write_file, action: allow }
+    - { tool: edit_file, action: allow }
+    - { tool: shell, argv: [python, -m, pytest], action: allow }
+    - { tool: shell, argv: [rm], action: ask }
+    - { tool: shell, argv: [git, push], action: ask }
+sandbox: { backend: local, filesystem: [workspace], credentials: none }
+loop_limits: { max_steps: 20, wall_clock_min: 10, on_stuck: abort }
+verification: { require: [{ verify_command_exit_zero: true }] }
+stop_conditions: { success: verify_passed, failure: verify_failed }
+escalation: { on_needs_human: requester }
+approval_policy: { triggers: [shell_ask_rule], approvers: [requester-reviewer], timeout_min: 60 }
+rollback: { handler: workspace_snapshot, test: tests/test_coding_pilot.py }
+eval_cases:
+  - { name: seeded_bug_fix }
+  - { name: known_bad_unfixable_task, known_bad: true }
+online_eval: { sample_rate: 0.10, always_sample: [denied_by_policy, verify_failed] }
