@@ -259,6 +259,17 @@ LLM_API_KEY=... LLM_BASE_URL=... LLM_MODEL=... pytest -m live            # a rea
 
 ---
 
+### Plugin registry
+
+`harness_core.kernel.plugins` resolves a plugin by kind and name. Kinds are a closed set:
+`channel`, `provider`, `sandbox`, `skill_source`, `trigger_source`; each is an entry-point group
+`harness_core.plugins.<kind>`. `resolve(kind, name)` imports only that plugin and returns its class
+or factory; a missing name raises `PluginError` listing the available names; a name from two
+different targets raises; a plugin must expose its kind's methods (`ask`, `complete`, `create`,
+`catalog`+`body`, `poll`). `register(kind, name, obj)` adds one in code for tests. Built-ins:
+channel `cli`, `callback`; provider `openai-compat`; sandbox `docker`; skill_source `directory`.
+Memory plugins keep their own group, `harness_core.memory`.
+
 ## Durable agent runs
 
 Moved to `aihub-run-engine` in 3.0.0 (`aihub_run_engine.bridge`). See that repo's README and

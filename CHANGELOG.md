@@ -22,6 +22,11 @@ only (loop, tools, policy, approvals, evals, memory, skills, subagents); it has 
 - Core's engine API auth settings (`AuthConfig` in `engine/api/auth_config.py`): not carried over;
   aihub-run-engine keeps its own issuer discovery.
 
+### Added
+- `harness_core.kernel.plugins`: one entry-point registry for channel, provider, sandbox,
+  skill_source and trigger_source plugins (groups `harness_core.plugins.<kind>`). Memory plugins
+  are unchanged. Core's built-ins are registered through it.
+
 ### Note for consumers pinned to the old layout
 Projects that import `harness_core.engine` or `harness_core.bridge` (for example the
 cognitive-load-audit durable demo) keep working only on a pin of core below 3.0.0 (it pins v2.0.0).
