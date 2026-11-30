@@ -139,10 +139,9 @@ outside the model. Import from the subpackages; nothing is re-exported at the to
 | `profile_spec`, `profiles`, `pilot` | strict profile spec (unknown keys rejected), coding profile and pilot |
 | `evals` | case format, deterministic checks before an independent judge, baseline gate, mutation check |
 
-`harness_core.engine` is a separate top-level package: a durable run engine (step journal, leases
-with fencing, durable waits, signals, cancel, outbox, worker, triggers). It never runs the agent
-loop and does not import the kernel. The in-memory store is in the base install; the Postgres store
-and the HTTP API are the `postgres` and `engine-api` extras.
+The durable run engine and the kernel bridge are not part of core (3.0.0): they live in
+`aihub-run-engine` (`aihub_run_engine`, `aihub_run_engine.bridge`). `harness_core.engine` and
+`harness_core.bridge` only raise an ImportError that says so.
 
 **Model access** comes only from the environment, and a missing value is a loud error naming the
 variable: `LLM_API_KEY`, `LLM_BASE_URL` (the OpenAI SDK convention, including any `/v1`) and
@@ -227,7 +226,7 @@ the base and needs nothing else. Parity tests run when `HARNESS_OPA_TEST_URL` po
 server serving `harness/policy/decision`.
 
 **Not in 2.0:** a Kubernetes sandbox provider, remote sandbox services, an MCP-served sandbox, MCP
-resources, prompts, sampling and roots, a bridge that runs the kernel loop as a durable engine
+resources, prompts, sampling and roots, a bridge (now in aihub-run-engine) that runs the kernel loop as a durable engine
 activity, and memory wiring inside `build_loop` (the application passes memory in). The hardline and
 dangerous lists are patterns, not containment: they do not see through interpreters (`python -c`)
 or commands hidden behind variables, so run untrusted work in the container sandbox.
@@ -249,13 +248,10 @@ error naming the variable.
 | `HARNESS_DEFER_MAX_TOOLS`, `HARNESS_DEFER_MAX_SCHEMA_CHARS` | deferred tool loading thresholds |
 | `HARNESS_OPA_URL` | OPA endpoint for the optional Rego policy (no default) |
 | `HARNESS_DEV_CONTENT`, `HARNESS_EVAL_RECORD` | development-only recording switches; must be exactly `1` |
-| `HARNESS_ENGINE_DATABASE_URL`, `_LEASE_TTL_S`, `_ACTIVITIES`, `_OWNER_LIMIT`, `_WORKER_ID` | the engine's worker and wiring (no defaults) |
-| `HARNESS_ENGINE_JWT_ISSUER`, `_JWT_AUDIENCE`, `_JWKS_URL` | the engine API's token validation (no defaults; it refuses to start without them unless auth is explicitly disabled) |
 
 **Running the checks that need real services.** They skip, and say so, when the service is absent.
 
 ```bash
-HARNESS_ENGINE_TEST_DSN=postgresql://...  pytest tests/engine            # a real Postgres
 HARNESS_SANDBOX_TEST_IMAGE=python:3.12-slim pytest tests/kernel/sandboxes -m docker   # a real container
 HARNESS_OPA_TEST_URL=http://127.0.0.1:8181/v1/data/harness/policy/decision pytest tests/kernel/policy/test_opa_parity.py
 LLM_API_KEY=... LLM_BASE_URL=... LLM_MODEL=... pytest -m live            # a real model
@@ -263,40 +259,10 @@ LLM_API_KEY=... LLM_BASE_URL=... LLM_MODEL=... pytest -m live            # a rea
 
 ---
 
-## Durable agent runs (2.1)
+## Durable agent runs
 
-`harness_core.bridge` runs the kernel loop as an engine activity. It is the only package that imports
-both `harness_core.kernel` and `harness_core.engine`.
-
-```python
-from harness_core.bridge import (
-    BridgeActivity, BridgeConfig, Capabilities, DirectoryPayloads, register_agent_activity,
-)
-from harness_core.engine import Budget
-from harness_core.engine.engine import Engine
-from harness_core.engine.stores.postgres import DbClock, PostgresStore
-from harness_core.engine.worker import ActivityRegistry
-
-store = PostgresStore()                          # HARNESS_ENGINE_DATABASE_URL
-engine = Engine(store, DbClock(store), lease_ttl_s, approvals=approvals_port)
-payloads = DirectoryPayloads(root, lambda run_id: Capabilities(provider, tools, policy))
-config = BridgeConfig(telemetry, approval_timeout_s=3600.0)   # no default: say how long approvals live
-registry = ActivityRegistry()                    # serve it with HARNESS_ENGINE_ACTIVITIES=pkg.mod:registry
-register_agent_activity(registry, "agent_run", BridgeActivity(engine, payloads, config))
-
-run = engine.start_run("owner", "agent-1", "agent_run", Budget(max_tokens=50_000))
-payloads.put_task(run.run_id, "task text")       # the task never enters the engine
-```
-
-`build_engine()` does not wire an Approvals port, and an approval wait needs one, so the engine that
-the activity uses is built as above with `approvals=` (the engine's own `Approvals` protocol).
-
-At an approval stop the activity records the checkpoint, opens an engine approval wait on the kernel
-request id and frees the lease. Whoever decides through the engine settles the wait, the run is
-re-queued, and the next claim resumes the loop: a grant executes the exact call once, a denial fails
-the call, an expiry ends the run `expired`. Cancel stops the loop at the next step boundary. A
-crash resumes from the last checkpoint and never repeats a completed tool call. The engine sees ids,
-hashes, counts, statuses and usage only.
+Moved to `aihub-run-engine` in 3.0.0 (`aihub_run_engine.bridge`). See that repo's README and
+`docs/core-engine-names.md` for the name map.
 
 ## Public API
 

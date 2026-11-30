@@ -1,5 +1,31 @@
 # Changelog
 
+## [3.0.0] - 2026-11-30
+
+Breaking release: the durable engine and the kernel bridge leave core. Core is the agent kernel
+only (loop, tools, policy, approvals, evals, memory, skills, subagents); it has no persistence.
+
+### Removed
+- `harness_core.engine` and `harness_core.bridge`. Both names still import, and raise an
+  `ImportError` that names `aihub-run-engine`. Every other `harness_core.*` import path is unchanged.
+  Use `aihub_run_engine` (engine) and `aihub_run_engine.bridge` (bridge); the name-by-name map is
+  `docs/core-engine-names.md` in aihub-run-engine. Core never depends on aihub-run-engine; the
+  dependency runs the other way.
+- Extras `postgres` and `engine-api` (they only served the engine). Install them from
+  `aihub-run-engine`.
+- Environment names of the removed engine, renamed in aihub-run-engine:
+  `HARNESS_ENGINE_DATABASE_URL`, `_LEASE_TTL_S`, `_OWNER_LIMIT`, `_ACTIVITIES`, `_WORKER_ID`,
+  `_TEST_DSN` become `AIHUB_RUN_ENGINE_*`; `HARNESS_ENGINE_JWT_ISSUER` becomes
+  `AIHUB_RUN_ENGINE_OIDC_ISSUER`, `HARNESS_ENGINE_JWT_AUDIENCE` becomes
+  `AIHUB_RUN_ENGINE_AUDIENCE`, `HARNESS_ENGINE_AUTH` becomes `AIHUB_RUN_ENGINE_AUTH`;
+  `HARNESS_ENGINE_JWKS_URL` is gone (the JWKS is discovered from the issuer).
+- Core's engine API auth settings (`AuthConfig` in `engine/api/auth_config.py`): not carried over;
+  aihub-run-engine keeps its own issuer discovery.
+
+### Note for consumers pinned to the old layout
+Projects that import `harness_core.engine` or `harness_core.bridge` (for example the
+cognitive-load-audit durable demo) keep working only on a pin of core below 3.0.0 (it pins v2.0.0).
+
 ## [2.1.0] - 2026-11-28
 
 Additive release: no existing name changes. `harness_core.engine` and `harness_core.kernel` stay
