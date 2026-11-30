@@ -27,6 +27,42 @@ only (loop, tools, policy, approvals, evals, memory, skills, subagents); it has 
   skill_source and trigger_source plugins (groups `harness_core.plugins.<kind>`). Memory plugins
   are unchanged. Core's built-ins are registered through it.
 
+- `Makefile` targets `opa-test`, `parity` (starts a real OPA, `openpolicyagent/opa:1.21.1`, the
+  version the live aihub-gateway runs, and runs the policy parity tests against it) and
+  `eval-gate`.
+
+### Contract names that differ from the retired aihub-harness
+`aihub-harness` is superseded by core plus `aihub-harness-provider`. Its promise that names would
+not change without a major version is honoured here, in this major version. Where a name differs:
+- Environment (the provider keeps an alias table, `AIHUB_*` read as the core name when the core
+  name is unset): `AIHUB_HARNESS_SANDBOX_TIMEOUT_S` to `HARNESS_SANDBOX_TIMEOUT_S`;
+  `AIHUB_HARNESS_DEFER_MAX_TOOLS` and `_MAX_SCHEMA_CHARS` to `HARNESS_DEFER_MAX_TOOLS` and
+  `HARNESS_DEFER_MAX_SCHEMA_CHARS`; `AIHUB_HARNESS_DEV_CONTENT` to `HARNESS_DEV_CONTENT`;
+  `AIHUB_HARNESS_EVAL_RECORD` to `HARNESS_EVAL_RECORD`; `AIHUB_HARNESS_KEYCLOAK_ISSUER`,
+  `_CLIENT_ID`, `_CLIENT_SECRET` to `HARNESS_OIDC_ISSUER`, `HARNESS_OIDC_CLIENT_ID`,
+  `HARNESS_OIDC_CLIENT_SECRET`; `AIHUB_OPA_URL` to `HARNESS_OPA_URL`; `AIHUB_OPA_TEST_URL` to
+  `HARNESS_OPA_TEST_URL`. Not aliased: `AIHUB_HARNESS_SANDBOX` (values `container` and
+  `unsafe-local-for-tests`) has different values from core's `HARNESS_SANDBOX` (`docker`, `local`).
+- Rego: package `aihub.harness` (rule `decision`) is now `harness.policy` (rule `decision`, split
+  into `decision.rego`, `lexical.rego`, `resolved.rego`); the data path changes from
+  `/v1/data/aihub/harness/decision` to `/v1/data/harness/policy/decision`. The aihub-gateway queries
+  neither (it queries `aihub/authz`), so no live consumer is affected.
+- `SEED_FILE` is now `SEED_PATH` (`harness_core.kernel.pilot`). `load_pilot_cases(evals_dir)` is
+  now `load_pilot_cases(seed_file=None)`; `run_pilot_case` requires `sandbox_factory=`.
+- Import paths: `aihub_harness.*` to `harness_core.kernel.*` (for example `baseline`, `fakes`,
+  `gate_config` to `kernel.evals`; `file_approvals` to `kernel.approvals.file`;
+  `tools.UnsafeLocalSandbox` to `kernel.tools.local_sandbox`).
+- Scripts replaced by modules: `scripts/eval_gate.py` by `python -m harness_core.kernel.evals.gate`;
+  `scripts/mutation_check.py` by `python -m harness_core.kernel.evals.mutation`;
+  `scripts/trace_to_case.py` by `case_from_trace`, `suite_doc` and `dump_suite` in
+  `harness_core.kernel.trace.regression`.
+- Moved to `aihub-harness-provider` (platform wiring, not core): `GatewayChat`, `GatewayJudge`
+  (now a `ChatJudge` subclass), `HttpMcpClient`, `McpSandboxProvider`, `McpSandbox`,
+  `load_mcp_tools`, `wire_name`, `tier_from_annotations`. The MCP sandbox provider registers as
+  sandbox plugin `aihub-mcp`. Its sandbox handle follows core's port (`exec`, `put_archive`,
+  `put_file`, `get_file`); `create(template, *, network)` is `create(*, network)` with `template`
+  a constructor argument.
+
 ### Note for consumers pinned to the old layout
 Projects that import `harness_core.engine` or `harness_core.bridge` (for example the
 cognitive-load-audit durable demo) keep working only on a pin of core below 3.0.0 (it pins v2.0.0).
