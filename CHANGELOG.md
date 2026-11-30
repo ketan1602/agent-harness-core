@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- LLM summarization over the provider port, additive and **off by default** (no behaviour change
+  unless switched on). `harness_core.kernel.summarize`: `SummarizeConfig.from_env`,
+  `ProviderSummarizer` (the existing `Summarizer` port, built over any `Provider`) and `derive`.
+  - `HARNESS_SUMMARIZE_COMPACTION` (`true`/`false`): compaction stubs carry a summary of the
+    elided tool result (`derived=true summary=...`). The goal, approvals, checkpoints and
+    call/result pairs are untouched; on summarizer failure the plain stub is used and a warning
+    with the call id is logged.
+  - `HARNESS_SUMMARIZE_HISTORY` (`true`/`false`): `HistorySearch(store, summarizer=...)` returns a
+    bounded summary of the hits, marked as derived data (not instructions), with the session ids;
+    the raw hits on failure.
+  - `HARNESS_SUMMARIZE_MAX_CHARS` (40-4000, default 600). Bad values raise `ConfigError`.
+  - Summarizer tokens and cost are added to the run's usage (`RunResult`) at the next model call.
+
 ## [3.0.0] - 2026-11-30
 
 Breaking release: the durable engine and the kernel bridge leave core. Core is the agent kernel
