@@ -6,10 +6,11 @@ Breaking release: the durable engine and the kernel bridge leave core. Core is t
 only (loop, tools, policy, approvals, evals, memory, skills, subagents); it has no persistence.
 
 ### Removed
-- `harness_core.engine` and `harness_core.bridge`. Both names still import, and raise an
-  `ImportError` that names `aihub-run-engine`. Every other `harness_core.*` import path is unchanged.
+- `harness_core.engine` and `harness_core.bridge`. Both packages are deleted outright: no
+  tombstone modules and no `ImportError` shims, so importing either is a plain `ModuleNotFoundError`.
+  Every other `harness_core.*` import path is unchanged.
   Use `aihub_run_engine` (engine) and `aihub_run_engine.bridge` (bridge); the name-by-name map is
-  `docs/core-engine-names.md` in aihub-run-engine. Core never depends on aihub-run-engine; the
+  `docs/core-engine-names.md` in aihub-run-engine (the new home). Core never depends on aihub-run-engine; the
   dependency runs the other way.
 - Extras `postgres` and `engine-api` (they only served the engine). Install them from
   `aihub-run-engine`.
@@ -23,8 +24,9 @@ only (loop, tools, policy, approvals, evals, memory, skills, subagents); it has 
   aihub-run-engine keeps its own issuer discovery.
 
 ### Added
-- `harness_core.kernel.plugins`: one entry-point registry for channel, provider, sandbox,
-  skill_source and trigger_source plugins (groups `harness_core.plugins.<kind>`). Memory plugins
+- `harness_core.kernel.plugins`: one entry-point registry for channel, provider, sandbox and
+  skill_source plugins (four kinds; there is no trigger_source kind, because aihub-run-engine already
+  owns trigger sources in `triggers/registry.py`) (groups `harness_core.plugins.<kind>`). Memory plugins
   are unchanged. Core's built-ins are registered through it.
 
 - `Makefile` targets `opa-test`, `parity` (starts a real OPA, `openpolicyagent/opa:1.21.1`, the
@@ -65,7 +67,7 @@ not change without a major version is honoured here, in this major version. Wher
 
 ### Note for consumers pinned to the old layout
 Projects that import `harness_core.engine` or `harness_core.bridge` (for example the
-cognitive-load-audit durable demo) keep working only on a pin of core below 3.0.0 (it pins v2.0.0).
+cognitive-load-audit durable demo) fail with `ModuleNotFoundError` on core 3.x; they keep working only on a pin of core below 3.0.0 (it pins v2.0.0).
 
 ## [2.1.0] - 2026-11-28
 

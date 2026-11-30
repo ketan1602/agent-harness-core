@@ -141,7 +141,7 @@ outside the model. Import from the subpackages; nothing is re-exported at the to
 
 The durable run engine and the kernel bridge are not part of core (3.0.0): they live in
 `aihub-run-engine` (`aihub_run_engine`, `aihub_run_engine.bridge`). `harness_core.engine` and
-`harness_core.bridge` only raise an ImportError that says so.
+`harness_core.bridge` are deleted outright (a plain `ModuleNotFoundError`).
 
 **Model access** comes only from the environment, and a missing value is a loud error naming the
 variable: `LLM_API_KEY`, `LLM_BASE_URL` (the OpenAI SDK convention, including any `/v1`) and
@@ -262,11 +262,11 @@ LLM_API_KEY=... LLM_BASE_URL=... LLM_MODEL=... pytest -m live            # a rea
 ### Plugin registry
 
 `harness_core.kernel.plugins` resolves a plugin by kind and name. Kinds are a closed set:
-`channel`, `provider`, `sandbox`, `skill_source`, `trigger_source`; each is an entry-point group
+`channel`, `provider`, `sandbox`, `skill_source`; each is an entry-point group
 `harness_core.plugins.<kind>`. `resolve(kind, name)` imports only that plugin and returns its class
 or factory; a missing name raises `PluginError` listing the available names; a name from two
 different targets raises; a plugin must expose its kind's methods (`ask`, `complete`, `create`,
-`catalog`+`body`, `poll`). `register(kind, name, obj)` adds one in code for tests. Built-ins:
+`catalog`+`body`). `register(kind, name, obj)` adds one in code for tests. Built-ins:
 channel `cli`, `callback`; provider `openai-compat`; sandbox `docker`; skill_source `directory`.
 Memory plugins keep their own group, `harness_core.memory`.
 
