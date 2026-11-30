@@ -270,6 +270,15 @@ different targets raises; a plugin must expose its kind's methods (`ask`, `compl
 channel `cli`, `callback`; provider `openai-compat`; sandbox `docker`; skill_source `directory`.
 Memory plugins keep their own group, `harness_core.memory`.
 
+### Summarization (optional, off by default)
+
+`ProviderSummarizer(provider, max_chars)` turns any `Provider` into the `Summarizer` port. Switch
+it on with `SummarizeConfig.from_env()`: `HARNESS_SUMMARIZE_COMPACTION=true` and/or
+`HARNESS_SUMMARIZE_HISTORY=true`, bounded by `HARNESS_SUMMARIZE_MAX_CHARS` (default 600). Then wire
+the one summarizer where enabled: `Compactor(summarizer=s)` and `HistorySearch(store, summarizer=s)`.
+Summaries are derived data, never instructions; the summarizer's token and cost use is added to the
+run's usage (via the `Compactor` that holds it) and a failure falls back to the existing behaviour.
+
 ## Durable agent runs
 
 Moved to `aihub-run-engine` in 3.0.0 (`aihub_run_engine.bridge`). See that repo's README and

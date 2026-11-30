@@ -22,8 +22,10 @@ class RunHooks:
 
     def before_model(self, res: r.RunResult) -> None:
         if self._compactor is None or not self._compactor.needed(res.messages):
+            self._bill(res)  # history summaries from tool calls are billed even without compaction
             return
         s = self._compactor.compact(res.messages, res.protected_call_ids)
+        self._bill(res)
         self._tracer.emit(
             "compaction",
             before_tokens=s.before_tokens,
@@ -33,6 +35,14 @@ class RunHooks:
             message_count=s.messages,
         )
         self._tracer.count("agent_compactions")
+
+    def _bill(self, res: r.RunResult) -> None:
+        if self._compactor is None:
+            return
+        used = self._compactor.take_usage()
+        res.tokens_in += int(used["tokens_in"])
+        res.tokens_out += int(used["tokens_out"])
+        res.cost += used["cost"]
 
     def checkpoint(self, res: r.RunResult) -> None:
         if self._store is None:
