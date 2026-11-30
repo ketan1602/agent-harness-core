@@ -1,8 +1,19 @@
 # Changelog
 
-## [Unreleased]
+## [3.1.0] - 2026-11-30
+
+### Deprecated
+- `DockerProvider` and `UnsafeLocalSandbox` (alias `LocalSandbox`; also reached through
+  `HARNESS_SANDBOX=docker|local` and the `docker` sandbox plugin) emit a `DeprecationWarning` on
+  construction. Removal in 4.0.0. Behaviour and public names are unchanged; the Docker helper
+  modules (`docker_args`, `docker_config`, ...) are internal to `DockerProvider` and go with it.
+  Replacements: the aihub-sandbox MCP provider (aihub-harness-provider) in production, and the
+  in-memory fake below in tests. Core has no docker dependency.
 
 ### Added
+- `harness_core.testing.fake_sandbox`: `FakeSandboxProvider` / `FakeSandbox`, an in-memory
+  implementation of the sandbox port (`create(*, network)`, `exec`, `put_archive`, `put_file`,
+  `get_file`, `close`) with an optional scripted `exec` responder and recorded calls.
 - LLM summarization over the provider port, additive and **off by default** (no behaviour change
   unless switched on). `harness_core.kernel.summarize`: `SummarizeConfig.from_env`,
   `ProviderSummarizer` (the existing `Summarizer` port, built over any `Provider`) and `derive`.

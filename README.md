@@ -119,6 +119,10 @@ suspension, budget enforcement, callable approval) are recorded in
 
 ---
 
+> **Deprecated in 3.1.0 (removal in 4.0.0):** `DockerProvider` and `UnsafeLocalSandbox` emit a
+> `DeprecationWarning` on construction. Use the aihub-sandbox MCP provider
+> (aihub-harness-provider) in production and `harness_core.testing.fake_sandbox` in tests.
+
 ## The Agent Kernel (2.0)
 
 `harness_core.kernel` is a synchronous agent runtime: a model, a loop and tools, with the controls
