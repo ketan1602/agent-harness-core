@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.1.1] - 2026-11-30
+
+### Fixed
+- `list_dir` treats an empty or missing `path` as the workspace root (it answered "invalid path" to `""`, which models use for the root); the description says to use `.` or omit it.
+- A policy denial of `shell` now names the allowed commands (`deny_hint`), and the tool description lists them. The coding profile passes its `SHELL_ALLOWED` list through `workspace_tools(..., shell_allowed=...)`; other callers are unchanged (no hint by default). Found by the first live runs through the model gateway, where gpt-oss lost steps to both.
+
 ## [3.1.0] - 2026-11-30
 
 ### Deprecated

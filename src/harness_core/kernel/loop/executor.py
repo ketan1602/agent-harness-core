@@ -58,7 +58,13 @@ class ToolExecutor:
         decision = self._decide(tool, call)
         if decision == "deny":
             return Outcome(
-                ToolResult(call_id=call.id, status="error", error="denied by policy"), decision, 0
+                ToolResult(
+                    call_id=call.id,
+                    status="error",
+                    error="denied by policy" + getattr(tool, "deny_hint", ""),
+                ),
+                decision,
+                0,
             )
         if decision == "ask" and not approved:
             return Outcome(

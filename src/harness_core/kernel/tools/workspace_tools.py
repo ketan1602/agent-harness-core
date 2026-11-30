@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from harness_core.kernel.protocols import ToolSandbox
@@ -29,7 +30,9 @@ def _workspace_of(sandbox: ToolSandbox) -> Any:
     return InSandboxWorkspace(sandbox)
 
 
-def workspace_tools(root: Any, sandbox: ToolSandbox, **kw: Any) -> ToolRegistry:
+def workspace_tools(
+    root: Any, sandbox: ToolSandbox, *, shell_allowed: Sequence[Sequence[str]] = (), **kw: Any
+) -> ToolRegistry:
     """The coding toolset on the given sandbox's workspace (one source of truth). `root` is kept for
     callers; the workspace comes from the sandbox itself (`workspace()`), or is built over the
     sandbox's file and command methods when it offers none."""
@@ -41,6 +44,6 @@ def workspace_tools(root: Any, sandbox: ToolSandbox, **kw: Any) -> ToolRegistry:
             Grep(ws, **kw),
             WriteFile(ws, **kw),
             EditFile(ws, **kw),
-            ShellTool(sandbox, **kw),
+            ShellTool(sandbox, allowed=shell_allowed, **kw),
         ]
     )

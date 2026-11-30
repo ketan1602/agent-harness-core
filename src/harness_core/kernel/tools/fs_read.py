@@ -55,9 +55,7 @@ class ReadFile(_FileTool):
 
 class ListDir(_FileTool):
     name = "list_dir"
-    description = (
-        "List the entries of a workspace directory (default: the root). Directories end with '/'."
-    )
+    description = "List the entries of a workspace directory. Use '.' or omit path for the workspace root. Directories end with '/'."
     parameters: ClassVar[dict] = {
         "type": "object",
         "additionalProperties": False,
@@ -65,7 +63,7 @@ class ListDir(_FileTool):
     }
 
     def execute(self, arguments: Mapping[str, Any]) -> str:
-        return "\n".join(sorted(self._ws.list_dir(arguments.get("path", "."))))
+        return "\n".join(sorted(self._ws.list_dir(arguments.get("path") or ".")))
 
 
 def _compile(pattern: str) -> re.Pattern[str]:
