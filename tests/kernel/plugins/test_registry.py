@@ -15,8 +15,8 @@ class Ep:
 
 
 class Good:
-    def poll(self):
-        return []
+    def ask(self, *a, **k):
+        return None
 
 
 def fake_eps(groups):
@@ -38,20 +38,22 @@ def test_unknown_kind_raises_everywhere():
             call()
 
 
-def test_kinds_are_the_closed_five():
-    assert set(plugins.KINDS) == {
-        "channel",
-        "provider",
-        "sandbox",
-        "skill_source",
-        "trigger_source",
-    }
+def test_kinds_are_the_closed_four():
+    assert set(plugins.KINDS) == {"channel", "provider", "sandbox", "skill_source"}
+
+
+def test_trigger_source_is_no_longer_a_kind():
+    # run-engine owns trigger sources (aihub_run_engine/triggers/registry.py)
+    with pytest.raises(PluginError, match="unknown plugin kind"):
+        reg().names("trigger_source")
+    with pytest.raises(PluginError, match="unknown plugin kind"):
+        reg().register("trigger_source", "x", Good)
 
 
 def test_entry_point_discovery_and_resolve():
-    r = reg(**{"harness_core.plugins.trigger_source": [Ep("cron", "m:Good", lambda: Good)]})
-    assert r.names("trigger_source") == ["cron"]
-    assert r.resolve("trigger_source", "cron") is Good
+    r = reg(**{"harness_core.plugins.channel": [Ep("cron", "m:Good", lambda: Good)]})
+    assert "cron" in r.names("channel")
+    assert r.resolve("channel", "cron") is Good
 
 
 def test_real_distribution_entry_point(tmp_path, monkeypatch):
@@ -59,15 +61,15 @@ def test_real_distribution_entry_point(tmp_path, monkeypatch):
     dist.mkdir()
     (dist / "METADATA").write_text("Metadata-Version: 2.1\nName: fakeplug\nVersion: 1.0\n")
     (dist / "entry_points.txt").write_text(
-        "[harness_core.plugins.trigger_source]\nreal = fakeplug_mod:Good\n"
+        "[harness_core.plugins.channel]\nreal = fakeplug_mod:Good\n"
     )
     (tmp_path / "fakeplug_mod.py").write_text(
-        "class Good:\n    def poll(self):\n        return []\n"
+        "class Good:\n    def ask(self, *a, **k):\n        return None\n"
     )
     monkeypatch.syspath_prepend(str(tmp_path))
     r = PluginRegistry()
-    assert "real" in r.names("trigger_source")
-    assert r.resolve("trigger_source", "real").__name__ == "Good"
+    assert "real" in r.names("channel")
+    assert r.resolve("channel", "real").__name__ == "Good"
     sys.modules.pop("fakeplug_mod", None)
 
 
@@ -82,16 +84,16 @@ def test_lazy_loading_only_requested_plugin_is_imported():
 
     r = reg(
         **{
-            "harness_core.plugins.trigger_source": [
+            "harness_core.plugins.channel": [
                 Ep("ok", "m:Good", lambda: Good),
                 Ep("broken", "m:X", boom),
             ]
         }
     )
-    assert r.names("trigger_source") == ["broken", "ok"]
-    assert r.resolve("trigger_source", "ok") is Good
+    assert {"broken", "ok"} <= set(r.names("channel"))
+    assert r.resolve("channel", "ok") is Good
     with pytest.raises(PluginError, match="failed to load"):
-        r.resolve("trigger_source", "broken")
+        r.resolve("channel", "broken")
 
 
 def test_builtins_are_not_imported_until_resolved():
@@ -102,21 +104,21 @@ def test_builtins_are_not_imported_until_resolved():
 
 
 def test_duplicate_across_distributions_raises_unless_identical():
-    g = "harness_core.plugins.trigger_source"
+    g = "harness_core.plugins.channel"
     same = reg(**{g: [Ep("a", "m:Good", lambda: Good), Ep("a", "m:Good", lambda: Good)]})
-    assert same.resolve("trigger_source", "a") is Good
+    assert same.resolve("channel", "a") is Good
     diff = reg(**{g: [Ep("a", "m:Good", lambda: Good), Ep("a", "n:Other", lambda: Good)]})
     with pytest.raises(PluginError, match="duplicate"):
-        diff.names("trigger_source")
+        diff.names("channel")
 
 
 def test_explicit_register_and_duplicate():
     r = reg()
-    r.register("trigger_source", "mine", Good)
-    r.register("trigger_source", "mine", Good)  # identical: fine
-    assert r.resolve("trigger_source", "mine") is Good
+    r.register("channel", "mine", Good)
+    r.register("channel", "mine", Good)  # identical: fine
+    assert r.resolve("channel", "mine") is Good
     with pytest.raises(PluginError, match="duplicate"):
-        r.register("trigger_source", "mine", type("Other", (), {"poll": lambda self: []}))
+        r.register("channel", "mine", type("Other", (), {"ask": lambda self, *a, **k: None}))
 
 
 def test_explicit_name_clashing_with_builtin_raises():
@@ -127,8 +129,8 @@ def test_explicit_name_clashing_with_builtin_raises():
 
 
 def test_protocol_mismatch_at_register_and_resolve():
-    with pytest.raises(PluginError, match=r"lacks required methods.*poll"):
-        reg().register("trigger_source", "bad", object)
+    with pytest.raises(PluginError, match=r"lacks required methods.*ask"):
+        reg().register("channel", "bad", object)
     r = reg(**{"harness_core.plugins.channel": [Ep("bad", "m:O", lambda: object)]})
     with pytest.raises(PluginError, match=r"channel plugin 'bad' lacks"):
         r.resolve("channel", "bad")

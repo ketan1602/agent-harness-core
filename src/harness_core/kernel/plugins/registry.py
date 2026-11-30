@@ -1,4 +1,4 @@
-"""One entry-point registry for channel, provider, sandbox, skill_source and trigger_source
+"""One entry-point registry for channel, provider, sandbox and skill_source
 plugins. Memory plugins keep their own mechanism (`kernel.memory.plugins`).
 
 Names come from three places: core's built-ins, programmatic `register()`, and entry points in
