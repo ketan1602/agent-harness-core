@@ -1,0 +1,23 @@
+harness:
+  harness_version: "1.0.0"
+
+  startup_timeout_seconds: 30
+  run_timeout_seconds: 120
+  shutdown_timeout_seconds: 10
+
+  max_retry_attempts: 3
+  retry_strategy: exponential          # linear | exponential | jittered
+  retry_base_delay_seconds: 1.0
+  retry_max_delay_seconds: 30.0
+  retryable_errors:
+    - RateLimitError
+    - APITimeoutError
+    - APIConnectionError
+
+  audit_enabled: true
+  audit_include_input_hash: true
+  audit_include_output_hash: true
+
+  cost_tracking_enabled: true
+  input_price_per_m_tokens: 3.00       # claude-sonnet-4-6
+  output_price_per_m_tokens: 15.00
