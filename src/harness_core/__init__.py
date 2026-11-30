@@ -38,7 +38,7 @@ from harness_core.sensors import SensorResult, SensorRunner
 from harness_core.signals import ApprovalRequiredSignal
 from harness_core.tools import ToolRegistry, ToolSpec
 
-__version__ = "3.0.0"
+__version__ = "3.1.0"
 
 __all__ = [
     "AgentContract",

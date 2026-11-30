@@ -7,6 +7,7 @@ must already be present locally and provide `tail`, `tar` and (for the file tool
 from __future__ import annotations
 
 import uuid
+import warnings
 from collections.abc import Mapping, Sequence
 
 from harness_core.kernel.sandboxes.docker_args import LABEL, NAME_PREFIX, OWNER_LABEL, run_args
@@ -43,6 +44,12 @@ class DockerProvider:
         io_timeout: float = 60.0,
         environ: Mapping[str, str] | None = None,
     ) -> None:
+        warnings.warn(
+            "DockerProvider is deprecated and will be removed in 4.0.0; use the aihub-sandbox MCP "
+            "provider (aihub-harness-provider), or harness_core.testing.fake_sandbox in tests",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self.config = DockerConfig(
             resolve_image(image, environ), docker, memory, cpus, pids, user, workdir,
             workspace_size, tmp_size, tuple(env),

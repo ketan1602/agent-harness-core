@@ -12,6 +12,7 @@ import subprocess
 import sys
 import threading
 import time
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -58,6 +59,12 @@ class UnsafeLocalSandbox:
     def __init__(
         self, root: str | Path, timeout: float = 30.0, max_output_bytes: int = 1_000_000
     ) -> None:
+        warnings.warn(
+            "UnsafeLocalSandbox is deprecated and will be removed in 4.0.0; use the aihub-sandbox "
+            "MCP provider (aihub-harness-provider), or harness_core.testing.fake_sandbox in tests",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self._ws, self._timeout, self._cap = Workspace(root), timeout, max_output_bytes
 
     def _spawn(self, argv: list[str]) -> subprocess.Popen:
