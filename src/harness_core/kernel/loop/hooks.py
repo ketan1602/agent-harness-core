@@ -21,9 +21,14 @@ class RunHooks:
         self._tracer, self._limits, self._compactor, self._store = tracer, limits, compactor, store
 
     def before_model(self, res: r.RunResult) -> None:
-        if self._compactor is None or not self._compactor.needed(res.messages):
+        if self._compactor is None:
             return
-        s = self._compactor.compact(res.messages, res.protected_call_ids)
+        try:
+            if not self._compactor.needed(res.messages):
+                return
+            s = self._compactor.compact(res.messages, res.protected_call_ids)
+        finally:
+            self._bill(res)
         self._tracer.emit(
             "compaction",
             before_tokens=s.before_tokens,
@@ -33,6 +38,12 @@ class RunHooks:
             message_count=s.messages,
         )
         self._tracer.count("agent_compactions")
+
+    def _bill(self, res: r.RunResult) -> None:
+        used = self._compactor.take_usage()
+        res.tokens_in += int(used["tokens_in"])
+        res.tokens_out += int(used["tokens_out"])
+        res.cost += used["cost"]
 
     def checkpoint(self, res: r.RunResult) -> None:
         if self._store is None:

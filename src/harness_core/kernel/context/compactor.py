@@ -10,6 +10,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from harness_core.kernel.context.tokens import estimate_tokens
+from harness_core.kernel.summarize.summarizer import derive
+from harness_core.logger import get_logger
+
+log = get_logger(__name__)
+SUMMARY_CHARS = 600
+_NO_USAGE = {"tokens_in": 0, "tokens_out": 0, "cost": 0.0}
 
 Summarizer = Callable[
     [str], str
@@ -81,6 +87,21 @@ class Compactor:
 
     def _stub(self, msg: Mapping[str, Any], args_hash: str) -> dict[str, Any]:
         body = str(msg["content"])
-        summary = f" summary={self._summarizer(body)}" if self._summarizer else ""
+        summary = self._summary(body, msg.get("tool_call_id"))
         text = f"{STUB}: call_id={msg.get('tool_call_id')} args_hash={args_hash} size={len(body)}{summary}]"
         return {**msg, "content": text}
+
+    def _summary(self, body: str, call_id: Any) -> str:
+        """Derived summary text for a stub, or '' (the plain stub) when off or when the summarizer fails."""
+        if self._summarizer is None:
+            return ""
+        try:
+            return f" derived=true summary={derive(self._summarizer(body), SUMMARY_CHARS)}"
+        except Exception as exc:  # noqa: BLE001 - any failure: keep history, stub without summary
+            log.warning("summarizer_failed", call_id=call_id, error=type(exc).__name__)
+            return ""
+
+    def take_usage(self) -> dict[str, float]:
+        """Token and cost use of the summarizer since the last call (zeros when none)."""
+        take = getattr(self._summarizer, "take_usage", None)
+        return take() if take else dict(_NO_USAGE)
