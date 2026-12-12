@@ -13,9 +13,15 @@ and the omission is stated. USER.md is placed before MEMORY.md, which gets what 
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
+
 from harness_core.kernel.context import estimate_tokens
 from harness_core.kernel.loop.untrusted import tool_data
+from harness_core.kernel.memory import governed_layout as _  # noqa: F401  (registers the "governed" layout)
 from harness_core.kernel.memory.files import MEMORY, USER, MemoryFiles
+from harness_core.kernel.memory.layouts import render_records
+from harness_core.kernel.memory.recall import RecallRecord
 
 DEFAULT_BUDGET_TOKENS = 1500
 _LABELS = ((USER, "USER.md: what is known about the user"), (MEMORY, "MEMORY.md: your own notes"))
@@ -37,10 +43,23 @@ def _fit(lines: list[str], budget: int) -> tuple[list[str], int]:
 
 
 class MemoryLayer:
-    def __init__(self, files: MemoryFiles, budget_tokens: int = DEFAULT_BUDGET_TOKENS) -> None:
+    """Optional `records` (a callable returning structured recall) adds one more data block laid out by
+    `layout` (default "governed"); `layout_options` go to the layout. Without `records` nothing changes. That
+    block is not cut by the token budget: dropping an in-force or retired record would change what holds."""
+
+    def __init__(
+        self,
+        files: MemoryFiles,
+        budget_tokens: int = DEFAULT_BUDGET_TOKENS,
+        *,
+        records: Callable[[], Sequence[RecallRecord]] | None = None,
+        layout: str = "governed",
+        layout_options: Mapping[str, Any] | None = None,
+    ) -> None:
         if budget_tokens < 1:
             raise ValueError("budget_tokens must be positive")
         self._files, self._budget = files, budget_tokens
+        self._records, self._layout, self._options = records, layout, dict(layout_options or {})
 
     def _block(self, name: str, label: str, left: int) -> tuple[str, int]:
         lines = [f"{e.ts} | {e.text}" if e.ts else e.text for e in self._files.entries(name)]
@@ -58,6 +77,10 @@ class MemoryLayer:
             block, left = self._block(name, label, left)
             if block:
                 blocks.append(block)
+        if self._records is not None:
+            body = render_records(self._layout, self._records(), **self._options)
+            if body:
+                blocks.append(tool_data(body, f"memory:{self._layout}"))
         return "\n\n".join(blocks)
 
     def with_task(self, task: str) -> str:

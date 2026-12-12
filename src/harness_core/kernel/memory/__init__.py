@@ -7,7 +7,9 @@ Session history holds message content and is never connected to traces or teleme
 from harness_core.kernel.memory.files import MEMORY, USER, Entry, MemoryFiles
 from harness_core.kernel.memory.history import Hit, SessionInfo, SessionStore, fts_query
 from harness_core.kernel.memory.layer import MemoryLayer
+from harness_core.kernel.memory.layouts import get_layout, register_layout, render_records
 from harness_core.kernel.memory.plugins import MemoryPlugin, PluginRegistry
+from harness_core.kernel.memory.recall import IN_FORCE, PROPOSED, RETIRED, RecallRecord, Record
 from harness_core.kernel.memory.reference import LocalMemoryPlugin
 from harness_core.kernel.memory.tools import (
     HistorySearch,
@@ -19,7 +21,10 @@ from harness_core.kernel.memory.tools import (
 )
 
 __all__ = [
+    "IN_FORCE",
     "MEMORY",
+    "PROPOSED",
+    "RETIRED",
     "USER",
     "Entry",
     "HistorySearch",
@@ -32,9 +37,14 @@ __all__ = [
     "MemoryRecall",
     "MemoryWrite",
     "PluginRegistry",
+    "RecallRecord",
+    "Record",
     "SessionInfo",
     "SessionStore",
     "UserNoteWrite",
     "fts_query",
+    "get_layout",
     "memory_tools",
+    "register_layout",
+    "render_records",
 ]

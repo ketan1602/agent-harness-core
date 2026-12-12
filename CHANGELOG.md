@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Optional governed layout for the memory layer (HARN-REQ-1). `MemoryLayer(files, records=callable, layout="governed", layout_options={...})` adds one more untrusted-data block built from structured recall: IN FORCE (most authoritative first, authority shown), NO LONGER HOLDS (content and reason), PROPOSALS NOT YET DECIDED, and STATEMENTS FROM SOURCES WITH NO AUTHORITY (capped, most recent). It states the authority order and never what to decide; a proposal is never placed in force. Without `records` nothing changes.
+- `harness_core.kernel.memory.recall`: the `RecallRecord` protocol (the kernel does not import the memory platform) and the plain `Record` fixture type. `layouts`: a registry (`register_layout`, `get_layout`, `render_records`); the governed layout is one registered entry. The record block is not cut by the token budget, because dropping an in-force or retired record would change what holds.
+
 ## [3.1.0] - 2026-11-30
 
 ### Deprecated
