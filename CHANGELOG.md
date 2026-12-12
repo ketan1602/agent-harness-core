@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [3.2.0] - 2026-12-12
 
 ### Added
 - Optional governed layout for the memory layer (HARN-REQ-1). `MemoryLayer(files, records=callable, layout="governed", layout_options={...})` adds one more untrusted-data block built from structured recall: IN FORCE (most authoritative first, authority shown), NO LONGER HOLDS (content and reason), PROPOSALS NOT YET DECIDED, and STATEMENTS FROM SOURCES WITH NO AUTHORITY (capped, most recent). It states the authority order and never what to decide; a proposal is never placed in force. Without `records` nothing changes.
