@@ -54,7 +54,7 @@ def coding_loop(
     stops 'verify_failed' or at a limit."""
     return build_loop(
         provider,
-        workspace_tools(root, sandbox),
+        workspace_tools(root, sandbox, shell_allowed=SHELL_ALLOWED),
         telemetry,
         policy=coding_policy(root),
         limits=limits or DEFAULT_LIMITS,

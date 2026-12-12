@@ -5,7 +5,7 @@ scrubs what comes back."""
 from __future__ import annotations
 
 import shlex
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, ClassVar
 
 from harness_core.kernel.contracts import RiskTier
@@ -31,9 +31,17 @@ class ShellTool(SchemaTool):
         "properties": {"argv": {"type": "array", "minItems": 1, "items": {"type": "string"}}},
     }
 
-    def __init__(self, sandbox: ToolSandbox, **kw: Any) -> None:
+    deny_hint = ""  # appended to a policy denial so the model learns what is allowed
+
+    def __init__(
+        self, sandbox: ToolSandbox, *, allowed: Sequence[Sequence[str]] = (), **kw: Any
+    ) -> None:
         super().__init__(**kw)
         self._sandbox = sandbox
+        if allowed:
+            listing = "; ".join(" ".join(prefix) for prefix in allowed)
+            self.description += f" Allowed here: {listing}. Anything else is denied."
+            self.deny_hint = f" Allowed shell commands: {listing}."
 
     def risk_for(self, arguments: Mapping[str, Any]) -> RiskTier:
         argv = arguments.get("argv")

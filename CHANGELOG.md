@@ -6,6 +6,15 @@
 - Optional governed layout for the memory layer (HARN-REQ-1). `MemoryLayer(files, records=callable, layout="governed", layout_options={...})` adds one more untrusted-data block built from structured recall: IN FORCE (most authoritative first, authority shown), NO LONGER HOLDS (content and reason), PROPOSALS NOT YET DECIDED, and STATEMENTS FROM SOURCES WITH NO AUTHORITY (capped, most recent). It states the authority order and never what to decide; a proposal is never placed in force. Without `records` nothing changes.
 - `harness_core.kernel.memory.recall`: the `RecallRecord` protocol (the kernel does not import the memory platform) and the plain `Record` fixture type. `layouts`: a registry (`register_layout`, `get_layout`, `render_records`); the governed layout is one registered entry. The record block is not cut by the token budget, because dropping an in-force or retired record would change what holds.
 
+### Includes
+- The 3.1.1 fixes below, merged into this release (3.2.0 was first tagged without them).
+
+## [3.1.1] - 2026-11-30
+
+### Fixed
+- `list_dir` treats an empty or missing `path` as the workspace root (it answered "invalid path" to `""`, which models use for the root); the description says to use `.` or omit it.
+- A policy denial of `shell` now names the allowed commands (`deny_hint`), and the tool description lists them. The coding profile passes its `SHELL_ALLOWED` list through `workspace_tools(..., shell_allowed=...)`; other callers are unchanged (no hint by default). Found by the first live runs through the model gateway, where gpt-oss lost steps to both.
+
 ## [3.1.0] - 2026-11-30
 
 ### Deprecated
